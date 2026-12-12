@@ -1,0 +1,197 @@
+{
+  "startedAt": "2026-12-12T02:24:34.138Z",
+  "finishedAt": "2026-12-12T02:25:35.617Z",
+  "installedExe": "C:\\Users\\zheng\\AppData\\Local\\Programs\\DuckTown\\DuckTown.exe",
+  "totalScenarios": 1063,
+  "passed": 1063,
+  "failed": 0,
+  "categories": {
+    "A_Pathfinding_And_Zones": {
+      "total": 420,
+      "passed": 420,
+      "failed": 0
+    },
+    "D_REST_And_SQLite": {
+      "total": 192,
+      "passed": 192,
+      "failed": 0
+    },
+    "C_CrossPlatform_Multiplayer_And_Safety": {
+      "total": 233,
+      "passed": 233,
+      "failed": 0
+    },
+    "B_Installed_Electron_CDP": {
+      "total": 124,
+      "passed": 124,
+      "failed": 0
+    },
+    "E_MultiPlatform_And_Packaging": {
+      "total": 94,
+      "passed": 94,
+      "failed": 0
+    }
+  },
+  "failures": [],
+  "metrics": {
+    "startupMsA": 3355,
+    "startupMsB": 3571,
+    "offlineStartupMs": 4651,
+    "zero404AllWindows": true,
+    "zeroUncaughtErrorsAllWindows": true,
+    "zeroExternalCdnAllWindows": true,
+    "clickToWalkSamples": [
+      {
+        "label": "plaza east stroll",
+        "from": [
+          1200,
+          980
+        ],
+        "to": [
+          1352,
+          963
+        ],
+        "duckDist": 66
+      },
+      {
+        "label": "plaza south-west stroll",
+        "from": [
+          1352,
+          963
+        ],
+        "to": [
+          1135,
+          1043
+        ],
+        "duckDist": 64
+      },
+      {
+        "label": "plaza north-west near bench",
+        "from": [
+          1135,
+          1043
+        ],
+        "to": [
+          1052,
+          884
+        ],
+        "duckDist": 57
+      },
+      {
+        "label": "detour across fountain east",
+        "from": [
+          1052,
+          884
+        ],
+        "to": [
+          1360,
+          862
+        ],
+        "duckDist": 63
+      },
+      {
+        "label": "south plaza walk",
+        "from": [
+          1360,
+          862
+        ],
+        "to": [
+          1234,
+          1010
+        ],
+        "duckDist": 48
+      },
+      {
+        "label": "east garden stroll",
+        "from": [
+          1234,
+          1010
+        ],
+        "to": [
+          1412,
+          1052
+        ],
+        "duckDist": 60
+      },
+      {
+        "label": "west avenue step",
+        "from": [
+          1412,
+          1052
+        ],
+        "to": [
+          1206,
+          1023
+        ],
+        "duckDist": 61
+      },
+      {
+        "label": "central plaza return",
+        "from": [
+          1206,
+          1023
+        ],
+        "to": [
+          1263,
+          933
+        ],
+        "duckDist": 53
+      },
+      {
+        "label": "short precision click 1",
+        "from": [
+          1263,
+          933
+        ],
+        "to": [
+          1375,
+          976
+        ],
+        "duckDist": 60
+      },
+      {
+        "label": "short precision click 2",
+        "from": [
+          1375,
+          976
+        ],
+        "to": [
+          1339,
+          1098
+        ],
+        "duckDist": 52
+      },
+      {
+        "label": "diagonal stroll NE",
+        "from": [
+          1339,
+          1098
+        ],
+        "to": [
+          1489,
+          990
+        ],
+        "duckDist": 64
+      },
+      {
+        "label": "diagonal stroll NW",
+        "from": [
+          1489,
+          990
+        ],
+        "to": [
+          1333,
+          917
+        ],
+        "duckDist": 57
+      }
+    ],
+    "screenshots": [
+      "C:\\Users\\zheng\\.namiwork\\workspace\\agents\\929194897\\namiwork\\.od\\projects\\f294e9f4-fa22-42e8-a907-0a3c2160eb1f\\duck-town\\verification_screenshots\\09_click_to_walk_path.png",
+      "C:\\Users\\zheng\\.namiwork\\workspace\\agents\\929194897\\namiwork\\.od\\projects\\f294e9f4-fa22-42e8-a907-0a3c2160eb1f\\duck-town\\verification_screenshots\\07_minigame_playing.png",
+      "C:\\Users\\zheng\\.namiwork\\workspace\\agents\\929194897\\namiwork\\.od\\projects\\f294e9f4-fa22-42e8-a907-0a3c2160eb1f\\duck-town\\verification_screenshots\\08_minigame_result.png",
+      "C:\\Users\\zheng\\.namiwork\\workspace\\agents\\929194897\\namiwork\\.od\\projects\\f294e9f4-fa22-42e8-a907-0a3c2160eb1f\\duck-town\\verification_screenshots\\10_help_modal.png",
+      "C:\\Users\\zheng\\.namiwork\\workspace\\agents\\929194897\\namiwork\\.od\\projects\\f294e9f4-fa22-42e8-a907-0a3c2160eb1f\\duck-town\\verification_screenshots\\11_ios_landscape_844x390.png"
+    ]
+  }
+}

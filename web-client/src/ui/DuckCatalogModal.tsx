@@ -1,0 +1,95 @@
+import { DUCK_CATALOG, getDuckMeta } from '../constants/catalog';
+import { useGameStore } from '../store/useGameStore';
+import { playSound } from '../utils/audio';
+
+export function DuckCatalogModal() {
+  const user = useGameStore((s) => s.user);
+  const switchDuck = useGameStore((s) => s.switchDuck);
+  const setActiveModal = useGameStore((s) => s.setActiveModal);
+
+  const activeDuck = getDuckMeta(user.duck_id);
+
+  return (
+    <div
+      data-testid="modal-duck"
+      className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] flex items-center justify-center p-4"
+    >
+      <div className="wood-card modal-pop rounded-3xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+        <div className="px-5 py-3.5 bg-gradient-to-r from-amber-100 via-yellow-50 to-orange-100 border-b-2 border-amber-200 flex items-center justify-between">
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold text-amber-950">
+              🦆 柯尔鸭图鉴与工坊（内置 10 款）
+            </h2>
+            <p className="text-xs text-amber-800">
+              默认领养「经典纯白」，点击任意一款可免费切换并实时同步给同房好友
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="close-modal"
+            onClick={() => {
+              playSound('click_pop');
+              setActiveModal(null);
+            }}
+            className="w-8 h-8 rounded-full bg-white hover:bg-amber-200 border border-amber-300 text-amber-950 font-bold cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="p-4 overflow-y-auto custom-scroll grid grid-cols-2 sm:grid-cols-5 gap-3">
+          {DUCK_CATALOG.map((duck) => {
+            const isSelected = duck.id === user.duck_id;
+            return (
+              <button
+                key={duck.id}
+                type="button"
+                data-testid={`duck-card-${duck.id}`}
+                onClick={() => void switchDuck(duck.id)}
+                className={`relative rounded-2xl p-2.5 flex flex-col items-center gap-1 border-2 transition cursor-pointer ${
+                  isSelected
+                    ? 'bg-amber-100 border-amber-500 shadow-md ring-2 ring-amber-300'
+                    : 'bg-white/95 border-amber-200 hover:bg-amber-50 hover:-translate-y-0.5'
+                }`}
+              >
+                <span className="absolute top-1.5 left-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold border border-amber-200">
+                  {duck.tag}
+                </span>
+                {isSelected && (
+                  <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white text-[11px] font-bold flex items-center justify-center">
+                    ✓
+                  </span>
+                )}
+                <img
+                  src={duck.asset}
+                  alt={duck.label}
+                  className="w-20 h-24 object-contain mt-3 drop-shadow-sm"
+                />
+                <span className="text-xs font-bold text-amber-950">{duck.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="px-5 py-3 bg-amber-50 border-t-2 border-amber-200 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img src={activeDuck.asset} alt={activeDuck.label} className="w-9 h-9 object-contain shrink-0" />
+            <div className="text-xs sm:text-sm text-amber-950 font-semibold truncate">
+              当前携带：<span className="text-amber-700 font-bold">{activeDuck.label}</span> · {activeDuck.desc}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playSound('click_pop');
+              setActiveModal(null);
+            }}
+            className="btn-cute px-5 py-2 rounded-full bg-amber-400 hover:bg-amber-300 border border-amber-500 text-amber-950 text-sm font-bold cursor-pointer shrink-0"
+          >
+            带着它出发
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,65 @@
+appId: com.ducktown.client
+productName: 鸭鸭小镇
+copyright: Copyright © 2026 Duck Town
+electronVersion: "32.3.3"
+electronDist: "../node_modules/electron/dist"
+npmRebuild: false
+asar: true
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - main.js
+  - preload.js
+  - package.json
+  - resources/**/*
+  - renderer-dist/**/*
+win:
+  executableName: DuckTown
+  icon: resources/icon.ico
+  signAndEditExecutable: false
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  differentialPackage: false
+  useZip: true
+  unicode: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 鸭鸭小镇
+  artifactName: "鸭鸭小镇-Setup-${version}.exe"
+portable:
+  useZip: true
+  artifactName: "鸭鸭小镇-Portable-${version}.exe"
+mac:
+  executableName: DuckTown
+  icon: resources/icon.icns
+  category: public.app-category.kids-games
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  identity: null
+  target:
+    - target: dmg
+      arch:
+        - x64
+    - target: zip
+      arch:
+        - x64
+  artifactName: "鸭鸭小镇-${version}-mac-x64.${ext}"
+dmg:
+  title: "鸭鸭小镇 ${version}"
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications

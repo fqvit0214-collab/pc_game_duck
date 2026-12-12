@@ -1,0 +1,258 @@
+<view class="root">
+  <!-- Full-screen 2D Canvas Town Map (tap anywhere to walk with duck following) -->
+  <canvas
+    type="2d"
+    id="townCanvas"
+    class="town-canvas"
+    bindtap="onCanvasTap"
+    bindtouchmove="onCanvasTouchMove"
+  ></canvas>
+
+  <!-- Top Bar -->
+  <view class="top-bar">
+    <view class="brand">
+      <text class="brand-emoji">🦆</text>
+      <text class="brand-title">鸭鸭小镇</text>
+      <view class="conn-pill {{connected ? 'online' : 'offline'}}">
+        <text>{{connected ? ('在线 ' + onlineCount + '人') : '离线游玩'}}</text>
+      </view>
+    </view>
+    <view class="top-actions">
+      <view class="pill-btn" bindtap="toggleSound">{{soundEnabled ? '🔊 音效' : '🔇 静音'}}</view>
+      <view class="pill-btn sky" bindtap="openModal" data-modal="help">❓ 说明</view>
+    </view>
+  </view>
+
+  <!-- Top-Left Player & Duck HUD -->
+  <view class="hud-left">
+    <view class="glass-card status-card" bindtap="openModal" data-modal="avatar">
+      <image class="avatar-thumb" src="{{currentAvatar.asset}}" mode="aspectFit" />
+      <view class="status-info">
+        <view class="status-header">
+          <text class="nick">{{user.nickname}}</text>
+          <text class="duck-tag">{{currentDuck.label}}</text>
+        </view>
+        <view class="bar-row">
+          <text>❤️</text>
+          <view class="bar-track"><view class="bar-fill rose" style="width:{{user.mood}}%"></view></view>
+          <text class="bar-num">{{user.mood}}</text>
+        </view>
+        <view class="bar-row">
+          <text>🍞</text>
+          <view class="bar-track"><view class="bar-fill sky" style="width:{{user.hunger}}%"></view></view>
+          <text class="bar-num">{{user.hunger}}</text>
+        </view>
+      </view>
+    </view>
+    <view class="coin-row">
+      <view class="glass-pill">🪙 {{user.coins}}</view>
+      <view class="cute-pill" bindtap="petMyDuck">🦆 摸摸鸭</view>
+    </view>
+  </view>
+
+  <!-- Top-Right Zone & Quick Teleports -->
+  <view class="hud-right">
+    <view class="glass-pill zone-pill">📍 {{zoneName}}</view>
+    <view class="tp-row">
+      <view
+        wx:for="{{teleportZones}}"
+        wx:key="id"
+        class="tp-btn"
+        bindtap="onTeleportZone"
+        data-x="{{item.x}}"
+        data-y="{{item.y}}"
+        data-name="{{item.zoneName}}"
+      >{{item.emoji}} {{item.label}}</view>
+    </view>
+  </view>
+
+  <!-- Bottom-Left Child-Safe Whitelist Emotes (No free chat input) -->
+  <view class="hud-bottom-left">
+    <view class="glass-card emote-bar">
+      <view
+        wx:for="{{emotes}}"
+        wx:key="id"
+        class="emote-btn {{emoteCooling && activeEmoteId === item.id ? 'emote-cooling' : ''}}"
+        bindtap="onSendEmote"
+        data-id="{{item.id}}"
+      >
+        <text class="emote-icon emote-icon-{{item.id}}" style="animation-delay: {{index * 0.4}}s;">{{item.emoji}}</text>
+      </view>
+    </view>
+    <view class="hint-pill">💡 点击地图任意地点散步，鸭鸭会紧跟身后</view>
+  </view>
+
+  <!-- Bottom-Right 5 Core Feature Buttons -->
+  <view class="hud-bottom-right">
+    <view class="nav-btn" bindtap="openModal" data-modal="avatar"><text class="nav-ico">👕</text><text class="nav-txt">换装</text></view>
+    <view class="nav-btn" bindtap="openModal" data-modal="duck"><text class="nav-ico">🦆</text><text class="nav-txt">鸭鸭</text></view>
+    <view class="nav-btn" bindtap="openModal" data-modal="friends">
+      <view wx:if="{{pendingRequests.length > 0}}" class="red-badge">{{pendingRequests.length}}</view>
+      <text class="nav-ico">🤝</text><text class="nav-txt">好友</text>
+    </view>
+    <view class="nav-btn" bindtap="openModal" data-modal="shop"><text class="nav-ico">🛍️</text><text class="nav-txt">逛街</text></view>
+    <view class="nav-btn primary" bindtap="openModal" data-modal="minigame"><text class="nav-ico">🎮</text><text class="nav-txt">小游戏</text></view>
+  </view>
+
+  <!-- Modal: 10 Call Ducks -->
+  <view wx:if="{{activeModal === 'duck'}}" class="modal-mask">
+    <view class="modal-box">
+      <view class="modal-head">
+        <text class="modal-title">🦆 柯尔鸭图鉴（内置 10 款）</text>
+        <view class="close-btn" bindtap="closeModal">✕</view>
+      </view>
+      <scroll-view scroll-y class="modal-body">
+        <view class="duck-grid">
+          <view
+            wx:for="{{ducks}}"
+            wx:key="id"
+            class="duck-item {{user.duck_id === item.id ? 'active' : ''}}"
+            bindtap="onSelectDuck"
+            data-id="{{item.id}}"
+          >
+            <image class="duck-img" src="{{item.asset}}" mode="aspectFit" />
+            <text class="duck-name">{{item.label}}</text>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- Modal: Avatar Customizer -->
+  <view wx:if="{{activeModal === 'avatar'}}" class="modal-mask">
+    <view class="modal-box">
+      <view class="modal-head">
+        <text class="modal-title">👕 我的形象自定义</text>
+        <view class="close-btn" bindtap="closeModal">✕</view>
+      </view>
+      <scroll-view scroll-y class="modal-body">
+        <view class="nick-edit-row">
+          <text class="label">昵称：</text>
+          <input class="nick-input" maxlength="12" value="{{draftNickname}}" bindinput="onNicknameInput" />
+          <view class="cute-pill" bindtap="onSaveProfile">保存</view>
+        </view>
+        <view class="avatar-grid">
+          <view
+            wx:for="{{avatars}}"
+            wx:key="id"
+            class="avatar-item {{draftAvatarId === item.id ? 'active' : ''}}"
+            bindtap="onPickAvatar"
+            data-id="{{item.id}}"
+          >
+            <image class="avatar-img" src="{{item.asset}}" mode="aspectFit" />
+            <text class="avatar-name">{{item.label}}</text>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- Modal: Shop -->
+  <view wx:if="{{activeModal === 'shop'}}" class="modal-mask">
+    <view class="modal-box">
+      <view class="modal-head">
+        <text class="modal-title">🛍️ 童趣商业街（🪙 {{user.coins}}）</text>
+        <view class="close-btn" bindtap="closeModal">✕</view>
+      </view>
+      <view class="tab-row">
+        <view class="tab-btn {{shopTab === 'bakery' ? 'active' : ''}}" bindtap="onShopTab" data-tab="bakery">🥐 烘焙屋</view>
+        <view class="tab-btn {{shopTab === 'toyshop' ? 'active' : ''}}" bindtap="onShopTab" data-tab="toyshop">🧸 玩具屋</view>
+        <view class="tab-btn {{shopTab === 'duckshop' ? 'active' : ''}}" bindtap="onShopTab" data-tab="duckshop">🦆 鸭鸭工坊</view>
+      </view>
+      <scroll-view scroll-y class="modal-body">
+        <view class="shop-grid">
+          <view wx:for="{{filteredShopItems}}" wx:key="id" class="shop-item">
+            <image class="shop-img" src="{{item.asset}}" mode="aspectFit" />
+            <view class="shop-info">
+              <text class="shop-name">{{item.name}}</text>
+              <text class="shop-desc">{{item.desc}}</text>
+              <view class="shop-foot">
+                <text class="price">🪙 {{item.price}}</text>
+                <view class="buy-btn" bindtap="onBuyItem" data-id="{{item.id}}">购买</view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- Modal: Friends -->
+  <view wx:if="{{activeModal === 'friends'}}" class="modal-mask">
+    <view class="modal-box">
+      <view class="modal-head">
+        <text class="modal-title">🤝 好友与联机（我的好友码：{{user.friend_code}}）</text>
+        <view class="close-btn" bindtap="closeModal">✕</view>
+      </view>
+      <view class="friend-add-row">
+        <view class="pill-btn" bindtap="onCopyFriendCode">复制我的好友码</view>
+        <input class="code-input" placeholder="输入好友码 DUCK-XXXX" value="{{friendCodeInput}}" bindinput="onFriendCodeInput" />
+        <view class="cute-pill" bindtap="onAddFriendByCode">添加</view>
+      </view>
+      <scroll-view scroll-y class="modal-body">
+        <view wx:if="{{pendingRequests.length > 0}}" class="sec-title">新好友申请</view>
+        <view wx:for="{{pendingRequests}}" wx:key="requestId" class="friend-row">
+          <text>{{item.nickname}} ({{item.friend_code}})</text>
+          <view class="row-actions">
+            <view class="buy-btn" bindtap="onRespondFriend" data-id="{{item.requestId}}" data-accept="1">同意</view>
+            <view class="pill-btn" bindtap="onRespondFriend" data-id="{{item.requestId}}" data-accept="0">忽略</view>
+          </view>
+        </view>
+        <view class="sec-title">我的好友 ({{friends.length}})</view>
+        <view wx:for="{{friends}}" wx:key="id" class="friend-row">
+          <text>{{item.nickname}} · {{item.online ? ('在线 ' + item.zone) : '离线'}}</text>
+          <view wx:if="{{item.online}}" class="buy-btn" bindtap="onTeleportToFriend" data-id="{{item.id}}">去找TA</view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- Modal: MiniGame -->
+  <view wx:if="{{activeModal === 'minigame'}}" class="modal-mask">
+    <view class="modal-box">
+      <view class="modal-head">
+        <text class="modal-title">🎮 鸭鸭接美食 · 得分 {{mgScore}} · 剩余 {{mgTime}}s</text>
+        <view class="close-btn" bindtap="closeModal">✕</view>
+      </view>
+      <view class="mg-wrap">
+        <canvas type="2d" id="mgCanvas" class="mg-canvas" bindtouchmove="onMgTouchMove"></canvas>
+        <view class="mg-actions">
+          <view class="cute-pill" bindtap="startMiniGame">{{mgRunning ? '重新开始' : '开始游戏 (20s)'}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Modal: Help -->
+  <view wx:if="{{activeModal === 'help'}}" class="modal-mask">
+    <view class="modal-box small">
+      <view class="modal-head">
+        <text class="modal-title">📖 鸭鸭小镇游玩指南</text>
+        <view class="close-btn" bindtap="closeModal">✕</view>
+      </view>
+      <view class="help-body">
+        <text>1. 点击地图任意位置，角色会自动避障散步，柯尔鸭一路摇摆紧跟身后。</text>
+        <text>2. 点击建筑可走到门口进入烘焙屋、玩具屋、鸭鸭工坊或欢乐游乐场。</text>
+        <text>3. 支持与 Windows / Mac / iOS 端通过同一服务端实时同房联机。</text>
+        <text>4. 儿童安全保护：已关闭自由公屏打字，仅支持可爱预设表情气泡。</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- Remote Player Popup -->
+  <view wx:if="{{selectedRemote}}" class="modal-mask">
+    <view class="modal-box small">
+      <view class="modal-head">
+        <text class="modal-title">👋 {{selectedRemote.nickname}}</text>
+        <view class="close-btn" bindtap="closeRemotePopup">✕</view>
+      </view>
+      <view class="help-body">
+        <text>当前位置：{{selectedRemote.zone}}</text>
+        <view class="row-actions">
+          <view class="buy-btn" bindtap="onAddSelectedFriend">➕ 加好友</view>
+          <view class="cute-pill" bindtap="onPetSelectedDuck">🦆 摸鸭鸭</view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

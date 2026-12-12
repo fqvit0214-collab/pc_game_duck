@@ -1,0 +1,34 @@
+{
+  "name": "duck-town-monorepo",
+  "version": "0.2.0",
+  "private": true,
+  "description": "鸭鸭小镇（Duck Town）多平台客户端（Windows x64 / Mac x64 / iOS App / 微信小程序）+ Node.js 联机服务端",
+  "scripts": {
+    "install:all": "npm install --registry=https://registry.npmmirror.com && npm --prefix game-server install --registry=https://registry.npmmirror.com && npm --prefix web-client install --registry=https://registry.npmmirror.com && npm --prefix electron-shell install --registry=https://registry.npmmirror.com",
+    "dev:server": "npm --prefix game-server run dev",
+    "dev:web": "npm --prefix web-client run dev",
+    "dev:electron": "npm --prefix electron-shell run dev",
+    "dev": "concurrently -n server,web,electron -c green,cyan,yellow \"npm run dev:server\" \"npm run dev:web\" \"wait-on http://127.0.0.1:5173 && npm run dev:electron\"",
+    "dev:all": "npm run dev",
+    "build:server": "npm --prefix game-server run build",
+    "build:web": "npm --prefix web-client run build",
+    "sync:renderer": "node scripts/sync_renderer.mjs",
+    "sync:ios": "node scripts/sync_ios.mjs",
+    "sync:wechat": "node scripts/sync_wechat.mjs",
+    "sync:all": "npm run sync:renderer && npm run sync:ios && npm run sync:wechat",
+    "build:win": "npm run build:web && npm run build:server && npm run sync:all && npm --prefix electron-shell run build:win",
+    "build:mac:x64": "npm run build:web && npm run build:server && npm run sync:all && npm --prefix electron-shell run build:mac:x64",
+    "test:smoke": "node scripts/verify_smoke.mjs",
+    "test:e2e:1000": "node scripts/verify_e2e_1000.mjs",
+    "install:local": "node scripts/install_local.mjs",
+    "slice:4dir": "python slice_4dir_sprites.py --raw raw_4dir --out web-client/public/assets"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "wait-on": "^8.0.1"
+  },
+  "dependencies": {
+    "socket.io-client": "^4.8.1",
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,7 @@
+page {
+  width: 100%;
+  height: 100%;
+  background-color: #a8dc88;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow: hidden;
+}

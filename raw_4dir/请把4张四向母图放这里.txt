@@ -1,0 +1,9 @@
+请将聊天窗口中刚生成的 4 张四向基础图集右键保存到本目录，并按如下文件名命名：
+1. avatars_1_3_3dir.jpg  （小朋友形象 1-3：背带裤 / 草帽双马尾 / 向日葵夹克）
+2. avatars_4_6_3dir.jpg  （小朋友形象 4-6：草莓裙 / 红贝雷帽 / 晴空水手服）
+3. ducks_1_5_3dir.jpg    （柯尔鸭 1-5：经典纯白 / 奶油黄 / 焦糖奶茶 / 樱花粉 / 晴空水手）
+4. ducks_6_10_3dir.jpg   （柯尔鸭 6-10：抹茶薄荷 / 熊猫黑白 / 蜜蜂条纹 / 星空紫 / 金冠鸭）
+
+放好后把整个文件夹交给纳米Work，运行：
+  python3 slice_4dir_sprites.py --raw raw_4dir --out web-client/public/assets
+即可一键生成 64 张透明四向 PNG + 16 张 768x192 四向精灵表 + directions_manifest.json。

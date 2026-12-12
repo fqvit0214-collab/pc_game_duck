@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "frame_size": 192,
+  "frame_order": {
+    "down": 0,
+    "up": 1,
+    "left": 2,
+    "right": 3
+  },
+  "avatars": [],
+  "ducks": []
+}

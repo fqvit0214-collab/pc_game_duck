@@ -1,0 +1,56 @@
+name: Duck Town Multi-Platform Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run install:all
+      - run: npm run build:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duck-town-win-x64
+          path: electron-shell/dist/*.exe
+
+  build-macos-x64:
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run install:all
+      - run: npm run build:mac:x64
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duck-town-mac-x64
+          path: |
+            electron-shell/dist/*mac-x64*.dmg
+            electron-shell/dist/*mac-x64*.zip
+
+  build-ios-capacitor:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run install:all
+      - run: npm run build:web && npm run sync:ios
+      - working-directory: ios-app
+        run: npm install && npx cap sync ios
+      - working-directory: ios-app/ios/App
+        run: xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build

@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build & bundle outputs
+electron-shell/dist/
+electron-shell/renderer-dist/
+web-client/dist/
+game-server/dist/
+ios-app/www/
+ios-app/ios/App/App/public/
+
+# Runtime SQLite databases & temporary test artifacts
+game-server/data/*.db
+game-server/data/*.db-shm
+game-server/data/*.db-wal
+*.db-journal
+
+# Logs & OS metadata
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

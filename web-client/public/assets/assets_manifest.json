@@ -1,0 +1,323 @@
+{
+  "project": "duck-town",
+  "version": "0.1.0",
+  "total_assets": 42,
+  "assets": [
+    {
+      "key": "duck_01_snow",
+      "path": "ducks/duck_01_snow.png",
+      "category": "ducks",
+      "label": "经典纯白",
+      "width": 192,
+      "height": 256
+    },
+    {
+      "key": "duck_02_butter",
+      "path": "ducks/duck_02_butter.png",
+      "category": "ducks",
+      "label": "奶油黄",
+      "width": 192,
+      "height": 256
+    },
+    {
+      "key": "duck_03_caramel",
+      "path": "ducks/duck_03_caramel.png",
+      "category": "ducks",
+      "label": "焦糖奶茶",
+      "width": 192,
+      "height": 256
+    },
+    {
+      "key": "duck_04_sakura",
+      "path": "ducks/duck_04_sakura.png",
+      "category": "ducks",
+      "label": "樱花粉",
+      "width": 193,
+      "height": 256
+    },
+    {
+      "key": "duck_05_sailor",
+      "path": "ducks/duck_05_sailor.png",
+      "category": "ducks",
+      "label": "晴空水手",
+      "width": 177,
+      "height": 256
+    },
+    {
+      "key": "duck_06_matcha",
+      "path": "ducks/duck_06_matcha.png",
+      "category": "ducks",
+      "label": "抹茶薄荷",
+      "width": 174,
+      "height": 256
+    },
+    {
+      "key": "duck_07_panda",
+      "path": "ducks/duck_07_panda.png",
+      "category": "ducks",
+      "label": "熊猫黑白",
+      "width": 195,
+      "height": 256
+    },
+    {
+      "key": "duck_08_bee",
+      "path": "ducks/duck_08_bee.png",
+      "category": "ducks",
+      "label": "蜜蜂条纹",
+      "width": 180,
+      "height": 256
+    },
+    {
+      "key": "duck_09_starry",
+      "path": "ducks/duck_09_starry.png",
+      "category": "ducks",
+      "label": "星空紫",
+      "width": 194,
+      "height": 256
+    },
+    {
+      "key": "duck_10_crown",
+      "path": "ducks/duck_10_crown.png",
+      "category": "ducks",
+      "label": "金冠鸭",
+      "width": 177,
+      "height": 256
+    },
+    {
+      "key": "avatar_01_overalls",
+      "path": "avatars/avatar_01_overalls.png",
+      "category": "avatars",
+      "label": "背带裤元气少年",
+      "width": 171,
+      "height": 320
+    },
+    {
+      "key": "avatar_02_strawhat",
+      "path": "avatars/avatar_02_strawhat.png",
+      "category": "avatars",
+      "label": "草帽双马尾少女",
+      "width": 214,
+      "height": 320
+    },
+    {
+      "key": "avatar_03_sunny",
+      "path": "avatars/avatar_03_sunny.png",
+      "category": "avatars",
+      "label": "向日葵夹克少年",
+      "width": 167,
+      "height": 320
+    },
+    {
+      "key": "avatar_04_strawberry",
+      "path": "avatars/avatar_04_strawberry.png",
+      "category": "avatars",
+      "label": "草莓裙鸭鸭发箍少女",
+      "width": 172,
+      "height": 320
+    },
+    {
+      "key": "avatar_05_beret",
+      "path": "avatars/avatar_05_beret.png",
+      "category": "avatars",
+      "label": "红贝雷帽毛衣少年",
+      "width": 166,
+      "height": 320
+    },
+    {
+      "key": "avatar_06_sailor",
+      "path": "avatars/avatar_06_sailor.png",
+      "category": "avatars",
+      "label": "晴空水手服少年",
+      "width": 175,
+      "height": 320
+    },
+    {
+      "key": "building_bakery",
+      "path": "buildings/building_bakery.png",
+      "category": "buildings",
+      "label": "烘焙屋",
+      "width": 512,
+      "height": 446
+    },
+    {
+      "key": "building_toyshop",
+      "path": "buildings/building_toyshop.png",
+      "category": "buildings",
+      "label": "玩具屋",
+      "width": 512,
+      "height": 445
+    },
+    {
+      "key": "building_duckshop",
+      "path": "buildings/building_duckshop.png",
+      "category": "buildings",
+      "label": "鸭鸭工坊",
+      "width": 512,
+      "height": 442
+    },
+    {
+      "key": "building_arcade",
+      "path": "buildings/building_arcade.png",
+      "category": "buildings",
+      "label": "欢乐游乐场",
+      "width": 512,
+      "height": 442
+    },
+    {
+      "key": "prop_fountain",
+      "path": "props/prop_fountain.png",
+      "category": "props",
+      "label": "中心鸭鸭喷泉",
+      "width": 320,
+      "height": 319
+    },
+    {
+      "key": "prop_sakura_tree",
+      "path": "props/prop_sakura_tree.png",
+      "category": "props",
+      "label": "樱花树",
+      "width": 295,
+      "height": 320
+    },
+    {
+      "key": "prop_green_tree",
+      "path": "props/prop_green_tree.png",
+      "category": "props",
+      "label": "公园绿树",
+      "width": 320,
+      "height": 304
+    },
+    {
+      "key": "prop_lotus_pond",
+      "path": "props/prop_lotus_pond.png",
+      "category": "props",
+      "label": "荷花鸭鸭池塘",
+      "width": 320,
+      "height": 199
+    },
+    {
+      "key": "item_honey_bread",
+      "path": "items/item_honey_bread.png",
+      "category": "items",
+      "label": "蜂蜜小面包",
+      "width": 320,
+      "height": 258
+    },
+    {
+      "key": "item_strawberry_parfait",
+      "path": "items/item_strawberry_parfait.png",
+      "category": "items",
+      "label": "甜心草莓冻",
+      "width": 222,
+      "height": 320
+    },
+    {
+      "key": "item_bubble_camera",
+      "path": "items/item_bubble_camera.png",
+      "category": "items",
+      "label": "彩虹泡泡机",
+      "width": 320,
+      "height": 241
+    },
+    {
+      "key": "item_gold_coin",
+      "path": "items/item_gold_coin.png",
+      "category": "items",
+      "label": "小镇金币",
+      "width": 304,
+      "height": 320
+    },
+    {
+      "key": "tile_grass",
+      "path": "tiles/tile_grass.png",
+      "category": "tiles",
+      "label": "草地无缝瓦片",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "key": "tile_cobble",
+      "path": "tiles/tile_cobble.png",
+      "category": "tiles",
+      "label": "商业街石板路瓦片",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "key": "tile_plaza",
+      "path": "tiles/tile_plaza.png",
+      "category": "tiles",
+      "label": "广场地砖瓦片",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "key": "tile_water",
+      "path": "tiles/tile_water.png",
+      "category": "tiles",
+      "label": "池塘水波瓦片",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "key": "quack",
+      "path": "audio/quack.wav",
+      "category": "audio",
+      "label": "柯尔鸭嘎嘎叫音效"
+    },
+    {
+      "key": "click_pop",
+      "path": "audio/click_pop.wav",
+      "category": "audio",
+      "label": "按钮清脆点击音效"
+    },
+    {
+      "key": "coin",
+      "path": "audio/coin.wav",
+      "category": "audio",
+      "label": "金币获取音效"
+    },
+    {
+      "key": "friend_join",
+      "path": "audio/friend_join.wav",
+      "category": "audio",
+      "label": "好友上线与添加音效"
+    },
+    {
+      "key": "feed_happy",
+      "path": "audio/feed_happy.wav",
+      "category": "audio",
+      "label": "喂食开心音效"
+    },
+    {
+      "key": "ui_01_main_town_map",
+      "path": "ui_designs/ui_01_main_town_map.jpg",
+      "category": "ui_designs",
+      "label": "主界面与商业街大地图"
+    },
+    {
+      "key": "ui_02_avatar_and_10ducks",
+      "path": "ui_designs/ui_02_avatar_and_10ducks.jpg",
+      "category": "ui_designs",
+      "label": "角色换装与10款柯尔鸭图鉴"
+    },
+    {
+      "key": "ui_03_friends_and_social",
+      "path": "ui_designs/ui_03_friends_and_social.jpg",
+      "category": "ui_designs",
+      "label": "好友与联机互动界面"
+    },
+    {
+      "key": "ui_04_shopping_street_shop",
+      "path": "ui_designs/ui_04_shopping_street_shop.jpg",
+      "category": "ui_designs",
+      "label": "童趣商业街店铺界面"
+    },
+    {
+      "key": "ui_05_arcade_minigame",
+      "path": "ui_designs/ui_05_arcade_minigame.jpg",
+      "category": "ui_designs",
+      "label": "欢乐游乐场小游戏界面"
+    }
+  ]
+}

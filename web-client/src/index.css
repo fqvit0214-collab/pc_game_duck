@@ -1,0 +1,201 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background-color: #a8dc88;
+  font-feature-settings: "tnum" 0;
+}
+
+canvas {
+  touch-action: none;
+}
+
+.glass-panel {
+  background: linear-gradient(180deg, rgba(255, 253, 246, 0.96) 0%, rgba(255, 248, 232, 0.94) 100%);
+  backdrop-filter: blur(10px);
+  border: 2px solid #e4c897;
+  box-shadow:
+    0 8px 22px rgba(96, 62, 26, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.wood-card {
+  background: linear-gradient(180deg, #fffef9 0%, #fff5df 100%);
+  border: 2.5px solid #d7b174;
+  box-shadow:
+    0 16px 40px rgba(78, 48, 22, 0.24),
+    0 2px 0 rgba(255, 255, 255, 0.75) inset;
+}
+
+.btn-cute {
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.12s ease, filter 0.12s ease;
+  box-shadow:
+    0 3px 0 rgba(120, 74, 28, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.btn-cute:hover {
+  filter: brightness(1.03);
+  transform: translateY(-1px);
+}
+.btn-cute:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(120, 74, 28, 0.24);
+}
+
+.sunlight-vignette {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 248, 210, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 50% 50%, transparent 66%, rgba(62, 86, 42, 0.12) 100%);
+}
+
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: #dec293;
+  border-radius: 999px;
+}
+
+@keyframes floatToast {
+  0% { opacity: 0; transform: translate(-50%, -10px) scale(0.95); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  85% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(0.97); }
+}
+
+@keyframes modalPop {
+  0% { opacity: 0; transform: scale(0.94) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.toast-anim {
+  animation: floatToast 2.8s ease forwards;
+}
+
+.modal-pop {
+  animation: modalPop 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (max-height: 500px) {
+  .hide-short-viewport {
+    display: none !important;
+  }
+  .show-short-viewport {
+    display: inline-flex !important;
+  }
+  .compact-hud-tl {
+    transform: scale(0.86);
+    transform-origin: top left;
+  }
+  .compact-hud-tr {
+    transform: scale(0.88);
+    transform-origin: top right;
+  }
+  .compact-hud-bl {
+    transform: scale(0.86);
+    transform-origin: bottom left;
+  }
+  .compact-hud-br {
+    transform: scale(0.86);
+    transform-origin: bottom right;
+  }
+}
+
+/* Lively Quick Emote Animations (staggered idle + Q-bounce + 1.5s cooldown glow) */
+@keyframes waveHand {
+  0%, 55%, 100% { transform: rotate(0deg); }
+  12% { transform: rotate(14deg); }
+  24% { transform: rotate(-10deg); }
+  36% { transform: rotate(12deg); }
+  46% { transform: rotate(-5deg); }
+}
+
+@keyframes duckBounce {
+  0%, 60%, 100% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(1px) scale(1.06, 0.94); }
+  32% { transform: translateY(-4px) scale(0.96, 1.05); }
+  48% { transform: translateY(0) scale(1.03, 0.97); }
+}
+
+@keyframes heartBeat {
+  0%, 60%, 100% { transform: scale(1); }
+  16% { transform: scale(1.15); }
+  30% { transform: scale(1.02); }
+  42% { transform: scale(1.12); }
+}
+
+@keyframes playfulFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-2.5px) rotate(5deg); }
+  50% { transform: translateY(-1px) rotate(0deg); }
+  75% { transform: translateY(-2.5px) rotate(-5deg); }
+}
+
+@keyframes emoteCooldownHalo {
+  0% { box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.72), 0 0 12px rgba(251, 191, 36, 0.55); opacity: 1; }
+  100% { box-shadow: 0 0 0 0px rgba(245, 158, 11, 0), 0 0 0px rgba(251, 191, 36, 0); opacity: 0.95; }
+}
+
+.emote-btn {
+  position: relative;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.emote-btn:hover {
+  transform: translateY(-3px) scale(1.16);
+  box-shadow: 0 6px 14px rgba(180, 116, 36, 0.24);
+}
+
+.emote-btn:active {
+  transform: translateY(1px) scale(0.92);
+}
+
+.emote-btn.emote-cooling {
+  animation: emoteCooldownHalo 1.5s linear forwards;
+  filter: saturate(0.88);
+}
+
+.emote-icon {
+  display: inline-block;
+  will-change: transform;
+}
+
+.emote-icon-wave {
+  transform-origin: 70% 80%;
+  animation: waveHand 2.4s ease-in-out infinite;
+}
+
+.emote-icon-quack {
+  transform-origin: 50% 85%;
+  animation: duckBounce 2.2s ease-in-out infinite;
+}
+
+.emote-icon-love {
+  transform-origin: 50% 55%;
+  animation: heartBeat 2.0s ease-in-out infinite;
+}
+
+.emote-icon-game,
+.emote-icon-shop,
+.emote-icon-happy {
+  transform-origin: 50% 60%;
+  animation: playfulFloat 2.6s ease-in-out infinite;
+}
