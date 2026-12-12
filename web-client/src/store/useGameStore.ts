@@ -1071,6 +1071,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     playSound('coin');
     gameEventBus.emit('game:spawnParticles', { kind: 'sparkles' });
     get().showToast(`✨ 已穿戴人物皮肤「${skin.name}」！`);
+    set({ activeModal: null });
   },
 
   setHomeLighting: (lighting) => {
