@@ -219,6 +219,40 @@ function persistLocalSnapshot(profileKey: string, user: UserProfile): void {
   }
 }
 
+function isLoopbackServer(serverUrl: string): boolean {
+  try {
+    const hostname = new URL(serverUrl).hostname.toLowerCase();
+    return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '::1';
+  } catch {
+    return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\/?$/i.test(serverUrl.trim());
+  }
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('offline bootstrap timeout'));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
 function loadV2Save(): V2SavePayload | null {
   try {
     const raw = localStorage.getItem(V2_SAVE_KEY);
@@ -503,6 +537,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (get().initialized) return;
 
     const params = new URLSearchParams(window.location.search);
+    const explicitServerParam = Boolean(params.get('server')?.trim());
     let serverUrl = params.get('server') || 'http://127.0.0.1:3001';
     let profileKey = params.get('profile') || 'default';
 
@@ -525,25 +560,32 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
     const storedUserId = localStorage.getItem(getStorageKey(profileKey));
     let activeUser: UserProfile | null = null;
-    let offlineMode = false;
+    const hostName = window.location.hostname.toLowerCase();
+    const isLocalHost = hostName === '127.0.0.1' || hostName === 'localhost' || hostName === '::1' || hostName === '';
+    const staticPreviewMode = !explicitServerParam && isLoopbackServer(serverUrl) && !window.electronAPI && (window.location.protocol === 'https:' || !isLocalHost);
+    let offlineMode = staticPreviewMode;
 
-    try {
-      if (storedUserId) {
-        try {
-          activeUser = await apiGetUser(serverUrl, storedUserId);
-        } catch {
-          activeUser = null;
-        }
-      }
-      if (!activeUser) {
-        const defaultName = profileKey === 'default' ? undefined : `小朋友_${profileKey}`;
-        activeUser = await apiCreateGuest(serverUrl, defaultName);
-      }
-      localStorage.setItem(getStorageKey(profileKey), activeUser.id);
-      persistLocalSnapshot(profileKey, activeUser);
-    } catch {
-      offlineMode = true;
+    if (staticPreviewMode) {
       activeUser = loadOfflineFallback(profileKey);
+    } else {
+      try {
+        if (storedUserId) {
+          try {
+            activeUser = await withTimeout(apiGetUser(serverUrl, storedUserId), 1200);
+          } catch {
+            activeUser = null;
+          }
+        }
+        if (!activeUser) {
+          const defaultName = profileKey === 'default' ? undefined : `小朋友_${profileKey}`;
+          activeUser = await withTimeout(apiCreateGuest(serverUrl, defaultName), 1200);
+        }
+        localStorage.setItem(getStorageKey(profileKey), activeUser.id);
+        persistLocalSnapshot(profileKey, activeUser);
+      } catch {
+        offlineMode = true;
+        activeUser = loadOfflineFallback(profileKey);
+      }
     }
 
     const savedV2 = loadV2Save();
@@ -623,8 +665,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       try {
         updated = await apiUpdateProfile(serverUrl, user.id, patch);
       } catch (err) {
-        get().showToast(err instanceof Error ? err.message : '保存形象失败');
-        return;
+        set({ offlineMode: true });
+        get().showToast('已切换到离线漫游，形象会保存在本地');
       }
     }
 
@@ -649,8 +691,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       try {
         updated = await apiUpdateProfile(serverUrl, user.id, { duck_id: duckMeta.id });
       } catch (err) {
-        get().showToast(err instanceof Error ? err.message : '切换柯尔鸭失败');
-        return;
+        set({ offlineMode: true });
+        get().showToast('已切换到离线漫游，柯尔鸭会保存在本地');
       }
     }
 
@@ -812,8 +854,24 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       get().showToast(`🛍️ 购买「${res.item.name}」成功！饱食度与心情提升啦~`);
       return true;
     } catch (err) {
-      get().showToast(err instanceof Error ? err.message : '购买失败');
-      return false;
+      set({ offlineMode: true });
+      const nextUser: UserProfile = {
+        ...get().user,
+        coins: get().user.coins - meta.price,
+        hunger: Math.min(100, get().user.hunger + meta.hungerDelta),
+        mood: Math.min(100, get().user.mood + meta.moodDelta),
+      };
+      if (nextUser.coins < 0) {
+        get().showToast('金币不足，去游乐场玩小游戏赚金币吧！');
+        return false;
+      }
+      persistLocalSnapshot(profileKey, nextUser);
+      set({ user: nextUser });
+      persistV2SaveFromState(get());
+      playSound('feed_happy');
+      gameEventBus.emit('game:spawnParticles', { kind: 'hearts' });
+      get().showToast(`🛍️ 购买「${meta.name}」成功！已保存到本地漫游档案`);
+      return true;
     }
   },
 
@@ -857,8 +915,24 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       return { rewardCoins: res.rewardCoins, bestScore: res.bestScore };
     } catch {
       const fallbackReward = Math.max(15, Math.round(score * 0.6));
+      set({ offlineMode: true });
+      const current = get().user;
+      const nextUser: UserProfile = {
+        ...current,
+        coins: current.coins + fallbackReward,
+        mood: Math.min(100, current.mood + 10),
+      };
+      const previousBest = get().leaderboard.find((entry) => entry.userId === current.id)?.best_score ?? 0;
+      const bestScore = Math.max(previousBest, score);
+      persistLocalSnapshot(profileKey, nextUser);
+      set({
+        user: nextUser,
+        leaderboard: [{ userId: nextUser.id, nickname: nextUser.nickname, avatar_id: nextUser.avatar_id, duck_id: nextUser.duck_id, best_score: bestScore }],
+      });
+      persistV2SaveFromState(get());
       playSound('coin');
-      return { rewardCoins: fallbackReward, bestScore: score };
+      get().showToast(`🏆 小游戏结束！得分 ${score}，获得 ${fallbackReward} 金币！`);
+      return { rewardCoins: fallbackReward, bestScore };
     }
   },
 
@@ -941,8 +1015,17 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       persistV2SaveFromState(get());
       return true;
     } catch (err) {
-      get().showToast(err instanceof Error ? err.message : '金币变更失败');
-      return false;
+      set({ offlineMode: true });
+      const current = get().user;
+      const nextUser: UserProfile = {
+        ...current,
+        coins: current.coins + intDelta,
+        mood: Math.max(0, Math.min(100, current.mood + moodDelta)),
+      };
+      persistLocalSnapshot(profileKey, nextUser);
+      set({ user: nextUser });
+      persistV2SaveFromState(get());
+      return true;
     }
   },
 
