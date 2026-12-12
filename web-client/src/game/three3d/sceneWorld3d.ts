@@ -198,9 +198,22 @@ export function buildTownWorld3D(scene: THREE.Scene): TownWorld3D {
   scene.add(envGroup);
 
   // 1. Ground plane (120m x 120m + soft outer meadow skirt so edges never show sky gaps)
+  const texLoader = new THREE.TextureLoader();
+  const loadRepeatTex = (url: string, repX: number, repY: number) => {
+    const t = texLoader.load(url);
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repX, repY);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const grassTex = loadRepeatTex('assets/textures/grass_stylized.png', 24, 24);
+  const cobbleTex = loadRepeatTex('assets/textures/plaza_cobble.png', 7, 7);
+  const waterTex = loadRepeatTex('assets/textures/water_pond.png', 4, 4);
+
   const groundGeo = new THREE.PlaneGeometry(WORLD_SIZE_METERS + 48, WORLD_SIZE_METERS + 48);
   groundGeo.rotateX(-Math.PI / 2);
-  const groundMat = new THREE.MeshStandardMaterial({ color: '#a8e094', roughness: 0.94, metalness: 0.0 });
+  const groundMat = new THREE.MeshStandardMaterial({ map: grassTex, color: '#ffffff', roughness: 0.94, metalness: 0.0 });
   const groundPlane = new THREE.Mesh(groundGeo, groundMat);
   groundPlane.receiveShadow = true;
   groundPlane.name = 'GroundPlane';
@@ -233,7 +246,7 @@ export function buildTownWorld3D(scene: THREE.Scene): TownWorld3D {
   // Central Fountain Plaza disc at (0, 0) (2D 1200, 812; radius 224px = 11.2m)
   const plazaDisc = new THREE.Mesh(
     new THREE.CylinderGeometry(11.2, 11.4, 0.07, 44),
-    new THREE.MeshStandardMaterial({ color: '#faf1de', roughness: 0.86 })
+    new THREE.MeshStandardMaterial({ map: cobbleTex, color: '#ffffff', roughness: 0.86 })
   );
   plazaDisc.position.set(0, 0.035, 0);
   plazaDisc.receiveShadow = true;
@@ -585,10 +598,82 @@ export function buildTownWorld3D(scene: THREE.Scene): TownWorld3D {
     }
   });
 
+  // 7.5 High-Density Storybook Dressing: Distant Rolling Hills, Plaza Parasols, Ferris Wheel & Butterflies
+  const hillColors = ['#8ad479', '#7bc96c', '#98de85'];
+  for (let i = 0; i < 14; i += 1) {
+    const ang = (i / 14) * Math.PI * 2;
+    const dist = 66 + (i % 3) * 8;
+    const hill = new THREE.Mesh(
+      new THREE.SphereGeometry(15 + (i % 4) * 3.5, 14, 10),
+      new THREE.MeshStandardMaterial({ color: hillColors[i % 3], roughness: 0.95 })
+    );
+    hill.scale.set(1.5, 0.45 + (i % 3) * 0.12, 1.3);
+    hill.position.set(Math.cos(ang) * dist, -1.6, Math.sin(ang) * dist);
+    envGroup.add(hill);
+  }
+
+  // Plaza-rim striped cafe parasols & lush bush planters so spawn view is immediately rich
+  const parasolColors = ['#ff8fab', '#ffd166', '#72efdd', '#a0c4ff'];
+  const parasolSpots: Array<[number, number]> = [[-8.6, -8.4], [8.6, -8.4], [-8.6, 8.4], [8.6, 8.4]];
+  parasolSpots.forEach(([px, pz], idx) => {
+    const pg = new THREE.Group();
+    pg.position.set(px, 0, pz);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 8), new THREE.MeshStandardMaterial({ color: '#ffffff' }));
+    pole.position.y = 1.2;
+    const canopy = new THREE.Mesh(
+      new THREE.ConeGeometry(1.35, 0.55, 8),
+      new THREE.MeshStandardMaterial({ color: parasolColors[idx % parasolColors.length], roughness: 0.65 })
+    );
+    canopy.position.y = 2.45;
+    canopy.castShadow = true;
+    const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 14), new THREE.MeshStandardMaterial({ color: '#fff8eb' }));
+    tbl.position.y = 0.82;
+    pg.add(pole, canopy, tbl);
+    envGroup.add(pg);
+  });
+
+  // Rotating 3D Ferris Wheel next to Arcade Playground
+  const ferrisGroup = new THREE.Group();
+  ferrisGroup.position.set(39.5, 0, 5.5);
+  ferrisGroup.rotation.y = -0.55;
+  const fFrameMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 });
+  const fLeg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 9.4, 8), fFrameMat);
+  fLeg1.position.set(-1.7, 4.4, 0); fLeg1.rotation.z = -0.22; fLeg1.castShadow = true;
+  const fLeg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 9.4, 8), fFrameMat);
+  fLeg2.position.set(1.7, 4.4, 0); fLeg2.rotation.z = 0.22; fLeg2.castShadow = true;
+  const ferrisWheel = new THREE.Group();
+  ferrisWheel.position.set(0, 8.4, 0.4);
+  ferrisWheel.add(new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.16, 10, 28), new THREE.MeshStandardMaterial({ color: '#ff9eb5' })));
+  const cabinPalette = ['#ff6b6b', '#ffd166', '#4ecdc4', '#5da9e9', '#a29bfe', '#ff9ff3', '#55efc4', '#fdcb6e'];
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 9.2, 6), fFrameMat);
+    spoke.rotation.z = a;
+    ferrisWheel.add(spoke);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.8), new THREE.MeshStandardMaterial({ color: cabinPalette[i], roughness: 0.55 }));
+    cabin.position.set(Math.cos(a) * 4.6, Math.sin(a) * 4.6, 0.25);
+    cabin.castShadow = true;
+    ferrisWheel.add(cabin);
+  }
+  ferrisGroup.add(fLeg1, fLeg2, ferrisWheel);
+  envGroup.add(ferrisGroup);
+
+  // Fluttering butterflies around plaza
+  const butterflies: Array<{ group: THREE.Group; wL: THREE.Mesh; wR: THREE.Mesh; cx: number; cz: number; r: number; speed: number; phase: number }> = [];
+  for (let i = 0; i < 8; i += 1) {
+    const bg = new THREE.Group();
+    const bMat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#ffd166' : '#ff8fab', side: THREE.DoubleSide });
+    const wL = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.18), bMat); wL.position.x = 0.11;
+    const wR = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.18), bMat); wR.position.x = -0.11;
+    bg.add(wL, wR);
+    envGroup.add(bg);
+    butterflies.push({ group: bg, wL, wR, cx: (i % 2 ? 1 : -1) * (4 + i * 1.4), cz: (i % 3 - 1) * 6, r: 2.2 + (i % 3), speed: 0.9 + (i % 4) * 0.2, phase: i * 0.9 });
+  }
+
   // 8. Fluffy Drifting Low-Poly Clouds
   const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92, metalness: 0 });
   const clouds: Array<{ group: THREE.Group; speed: number }> = [];
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
     const cg = new THREE.Group();
     const p1 = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 8), cloudMat);
     const p2 = new THREE.Mesh(new THREE.SphereGeometry(1.8, 10, 8), cloudMat);
@@ -596,10 +681,11 @@ export function buildTownWorld3D(scene: THREE.Scene): TownWorld3D {
     const p3 = new THREE.Mesh(new THREE.SphereGeometry(1.65, 10, 8), cloudMat);
     p3.position.set(-2.0, -0.4, -0.15);
     cg.add(p1, p2, p3);
-    cg.position.set(-48 + i * 20, 19 + (i % 3) * 2.2, -32 + (i % 2) * 34);
+    cg.position.set(-48 + i * 16, 18 + (i % 3) * 2.2, -36 + (i % 3) * 26);
     envGroup.add(cg);
     clouds.push({ group: cg, speed: 0.45 + (i % 3) * 0.22 });
   }
+  void waterTex;
 
   // 9. Soft Cream Ground Click Ripple Ring
   const clickRingGroup = new THREE.Group();
@@ -654,6 +740,17 @@ export function buildTownWorld3D(scene: THREE.Scene): TownWorld3D {
     lotusPads.forEach((pad, i) => {
       pad.position.y = 0.21 + Math.sin(elapsedSec * 2.1 + i * 0.9) * 0.02;
     });
+
+    // Spin Ferris wheel & flutter butterflies
+    ferrisWheel.rotation.z += 0.35 * dt;
+    for (const bf of butterflies) {
+      const a = elapsedSec * bf.speed + bf.phase;
+      bf.group.position.set(bf.cx + Math.cos(a) * bf.r, 1.35 + Math.sin(a * 2.5) * 0.35, bf.cz + Math.sin(a) * bf.r);
+      bf.group.rotation.y = -a;
+      const flap = Math.sin(elapsedSec * 22 + bf.phase) * 0.8;
+      bf.wL.rotation.y = flap;
+      bf.wR.rotation.y = -flap;
+    }
 
     // Drift clouds gently across sky
     for (const c of clouds) {

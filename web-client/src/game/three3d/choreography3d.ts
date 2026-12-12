@@ -166,7 +166,7 @@ export function createNameplateSprite(nickname: string, isLocal: boolean): THREE
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false });
   const sprite = new THREE.Sprite(mat);
   sprite.scale.set(1.9, 0.42, 1);
-  sprite.position.set(0, 1.72, 0);
+  sprite.position.set(0, 1.84, 0);
   sprite.renderOrder = 10;
   return sprite;
 }
@@ -427,7 +427,8 @@ export function updateActorAnimation3D(
   elapsedSec: number,
   dt: number,
   particles: ParticleSystem3D,
-  remoteDuckTarget?: { x: number; z: number; yaw?: number }
+  remoteDuckTarget?: { x: number; z: number; yaw?: number },
+  cameraOrbitYaw = 0
 ): void {
   const now = performance.now();
   const av = actor.avatarRig;
@@ -727,9 +728,68 @@ export function updateActorAnimation3D(
     }
   }
 
-  // 4. Sync world transforms
+  // 4. Sync world transforms (camera-facing Paper-Mario standee vs full 3D rigged GLB)
   av.root.position.set(actor.x, 0, actor.z);
-  av.root.rotation.y = actor.yaw;
+  if (av.isStandee) {
+    av.root.rotation.y = cameraOrbitYaw;
+    const relX = Math.sin(actor.yaw - cameraOrbitYaw);
+    if (actor.speed > 0.12 && Math.abs(relX) > 0.22) {
+      av.facingSign = relX < 0 ? -1 : 1;
+    }
+    if (av.standeeMesh && av.standeeBaseWidth) {
+      const targetScaleX = av.standeeBaseWidth * av.facingSign;
+      av.standeeMesh.scale.x += (targetScaleX - av.standeeMesh.scale.x) * Math.min(1, dt * 16);
+    }
+    const bounce = actor.speed > 0.12 ? Math.abs(Math.sin(actor.walkPhase * 10)) * 0.045 : Math.sin(elapsedSec * 2.4) * 0.015;
+    av.bodyGroup.scale.set(1 - bounce * 0.5, 1 + bounce, 1);
+  } else {
+    av.root.rotation.y = actor.yaw;
+    if (av.animController) {
+      let targetState: 'idle' | 'walk' | 'run' | 'jump' | 'wave' = 'idle';
+      let timeScale = 1.0;
+      if (actor.emote) {
+        const em = actor.emote.id;
+        targetState = em === 'game' || em === 'quack' ? 'jump' : 'wave';
+      } else if (actor.speed > 0.12) {
+        targetState = 'walk';
+        timeScale = Math.max(0.85, Math.min(1.5, actor.speed / 6.5));
+      }
+      av.bodyGroup.position.set(0, 0, 0);
+      av.bodyGroup.rotation.set(0, 0, 0);
+      av.animController.setState(targetState, 0.18, timeScale);
+      av.animController.update(dt);
+    }
+  }
+
   dk.root.position.set(actor.duckX, 0, actor.duckZ);
-  dk.root.rotation.y = actor.duckYaw;
+  if (dk.isStandee) {
+    dk.root.rotation.y = cameraOrbitYaw;
+    const relDuckX = Math.sin(actor.duckYaw - cameraOrbitYaw);
+    if (Math.abs(relDuckX) > 0.2) {
+      dk.facingSign = relDuckX < 0 ? -1 : 1;
+    }
+    if (dk.standeeMesh && dk.standeeBaseWidth) {
+      const targetScaleX = dk.standeeBaseWidth * dk.facingSign;
+      dk.standeeMesh.scale.x += (targetScaleX - dk.standeeMesh.scale.x) * Math.min(1, dt * 16);
+    }
+    const duckBounce = Math.abs(Math.sin(elapsedSec * 3.0)) * 0.025;
+    dk.bodyGroup.scale.set(1 - duckBounce * 0.5, 1 + duckBounce, 1);
+  } else {
+    dk.root.rotation.y = actor.duckYaw;
+    if (dk.animController) {
+      const duckSpd = Math.hypot(actor.duckVx, actor.duckVz);
+      let duckState: 'idle' | 'walk' | 'run' | 'jump' | 'wave' = 'idle';
+      let timeScale = 1.0;
+      if (actor.emote) {
+        duckState = actor.emote.id === 'quack' || actor.emote.id === 'game' ? 'jump' : 'wave';
+      } else if (duckSpd > 0.35) {
+        duckState = 'walk';
+        timeScale = Math.max(0.9, Math.min(1.6, duckSpd / 5.0));
+      }
+      dk.bodyGroup.position.set(0, actor.duckSwimming ? 0.08 : 0, 0);
+      dk.bodyGroup.rotation.set(0, 0, 0);
+      dk.animController.setState(duckState, 0.16, timeScale);
+      dk.animController.update(dt);
+    }
+  }
 }

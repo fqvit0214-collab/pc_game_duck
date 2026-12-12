@@ -30,11 +30,12 @@ import {
   world3DTo2D,
   yawToDir4,
 } from './three3d/coords3d';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { modelCache3D } from './three3d/modelLoader3d';
 import { buildTownWorld3D } from './three3d/sceneWorld3d';
 
-const CAM_HEIGHT = 10.4;
-const CAM_BACK = 11.6;
+const CAM_HEIGHT = 7.4;
+const CAM_BACK = 13.6;
 
 interface RemoteEntity3D {
   data: RemotePlayer;
@@ -51,8 +52,11 @@ function disposeObjectMaterials(root: THREE.Object3D): void {
     if (mesh.material) {
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mats) {
-        const sm = m as THREE.SpriteMaterial;
-        if (sm.map) sm.map.dispose();
+        const sm = m as THREE.MeshStandardMaterial & THREE.SpriteMaterial;
+        if (sm.map && !sm.map.userData?.sharedCache) sm.map.dispose();
+        if (sm.emissiveMap && sm.emissiveMap !== sm.map && !sm.emissiveMap.userData?.sharedCache) {
+          sm.emissiveMap.dispose();
+        }
         m.dispose();
       }
     }
@@ -74,7 +78,7 @@ export function Town3DView() {
     scene.background = new THREE.Color('#cfefff');
     scene.fog = new THREE.Fog('#d8f3ff', 54, 138);
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 240);
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 240);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -99,7 +103,12 @@ export function Town3DView() {
         ? 'webgl2'
         : 'webgl';
 
-    const hemiLight = new THREE.HemisphereLight('#d8f3ff', '#bce6a8', 1.15);
+    const pmremGen = new THREE.PMREMGenerator(renderer);
+    const envTex = pmremGen.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    pmremGen.dispose();
+
+    const hemiLight = new THREE.HemisphereLight('#eef9ff', '#a8de92', 1.05);
     scene.add(hemiLight);
 
     const sunLight = new THREE.DirectionalLight('#fff7e2', 1.25);
@@ -310,7 +319,10 @@ export function Town3DView() {
     let pendingCozyHome = false;
     let inputLocked = initialStore.activeModal !== null;
     let cameraZoom = 1.0;
-    const cameraTarget = new THREE.Vector3(localActor.x, 0.8, localActor.z);
+    let cameraOrbitYaw = 0;
+    let isOrbitDragging = false;
+    let lastOrbitX = 0;
+    const cameraTarget = new THREE.Vector3(localActor.x, 0.9, localActor.z);
     camera.position.set(localActor.x, CAM_HEIGHT, localActor.z + CAM_BACK);
     camera.lookAt(cameraTarget);
 
@@ -410,7 +422,22 @@ export function Town3DView() {
     const pointerNdc = new THREE.Vector2();
     const groundPlaneMath = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
+    const onContextMenu = (ev: MouseEvent) => ev.preventDefault();
+    const onPointerMove = (ev: PointerEvent) => {
+      if (!isOrbitDragging) return;
+      cameraOrbitYaw -= (ev.clientX - lastOrbitX) * 0.006;
+      lastOrbitX = ev.clientX;
+    };
+    const onPointerUp = () => {
+      isOrbitDragging = false;
+    };
+
     const onPointerDown = (ev: PointerEvent) => {
+      if (ev.button === 2) {
+        isOrbitDragging = true;
+        lastOrbitX = ev.clientX;
+        return;
+      }
       if (ev.button !== 0) return;
       if (inputLocked || useGameStore.getState().activeModal !== null) return;
       if (useGameStore.getState().sceneMode !== 'town') return;
@@ -505,8 +532,11 @@ export function Town3DView() {
       keysPressed.clear();
     };
 
+    renderer.domElement.addEventListener('contextmenu', onContextMenu);
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
@@ -867,7 +897,7 @@ export function Town3DView() {
         }
 
         // C. Update Local Actor & Call Duck Physics/Choreography
-        updateActorAnimation3D(localActor, elapsedSec, dt, particles);
+        updateActorAnimation3D(localActor, elapsedSec, dt, particles, undefined, cameraOrbitYaw);
 
         // D. Update Remote Players Smooth Interpolation & Choreography
         for (const ent of remoteEntities.values()) {
@@ -892,19 +922,20 @@ export function Town3DView() {
             ent.actor.yaw = lerpAngle(ent.actor.yaw, ent.targetYaw, 1 - Math.exp(-10 * dt));
             ent.actor.speed = 0;
           }
-          updateActorAnimation3D(ent.actor, elapsedSec, dt, particles, ent.remoteDuckTarget);
+          updateActorAnimation3D(ent.actor, elapsedSec, dt, particles, ent.remoteDuckTarget, cameraOrbitYaw);
         }
 
-        // E. Smooth Damped Isometric 3D Camera & Moving Shadow Frustum
-        const desiredCamX = localActor.x;
+        // E. Smooth Damped 34-deg Fairy-Tale Diorama Camera (with Right-Click Orbit)
+        const horizDist = CAM_BACK * cameraZoom;
+        const desiredCamX = localActor.x + Math.sin(cameraOrbitYaw) * horizDist;
         const desiredCamY = CAM_HEIGHT * cameraZoom;
-        const desiredCamZ = localActor.z + CAM_BACK * cameraZoom;
+        const desiredCamZ = localActor.z + Math.cos(cameraOrbitYaw) * horizDist;
         const camAlpha = 1 - Math.exp(-7.5 * dt);
         camera.position.x += (desiredCamX - camera.position.x) * camAlpha;
         camera.position.y += (desiredCamY - camera.position.y) * camAlpha;
         camera.position.z += (desiredCamZ - camera.position.z) * camAlpha;
         cameraTarget.x += (localActor.x - cameraTarget.x) * camAlpha;
-        cameraTarget.y = 0.85;
+        cameraTarget.y = 1.0;
         cameraTarget.z += (localActor.z - cameraTarget.z) * camAlpha;
         camera.lookAt(cameraTarget);
 
@@ -928,8 +959,11 @@ export function Town3DView() {
       disposed = true;
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('wheel', onWheel);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -941,6 +975,7 @@ export function Town3DView() {
       remoteEntities.clear();
       particles.dispose();
       world.dispose();
+      envTex.dispose();
       renderer.dispose();
       delete win.__DUCK_TOWN_SCENE__;
     };
