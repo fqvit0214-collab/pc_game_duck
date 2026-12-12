@@ -287,6 +287,17 @@ export function Town3DView() {
       true
     );
 
+    const syncLocalProfileFromStore = () => {
+      const profile = useGameStore.getState().user;
+      if (
+        profile.nickname !== localActor.nickname ||
+        profile.avatar_id !== localActor.avatarId ||
+        profile.duck_id !== localActor.duckId
+      ) {
+        swapActorRigs(localActor, profile.nickname, profile.avatar_id, profile.duck_id);
+      }
+    };
+
     const remoteEntities = new Map<string, RemoteEntity3D>();
     let waypoints: GridPoint[] = [];
     let pendingBuilding: BuildingConfig | null = null;
@@ -752,6 +763,10 @@ export function Town3DView() {
       // Skip heavy movement when inside Cozy Home, keep render loop alive
       const inTown = useGameStore.getState().sceneMode === 'town';
       if (inTown) {
+        // Bootstrap and wardrobe updates can complete after this scene mounts.
+        // Reconcile against the store so a late profile response cannot leave the 3D actor stale.
+        syncLocalProfileFromStore();
+
         // A. Direct WASD / Arrow Keys
         let kdx = 0;
         let kdz = 0;
