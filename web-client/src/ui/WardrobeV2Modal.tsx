@@ -8,6 +8,7 @@ import { useGameStore } from '../store/useGameStore';
 import type { SkinPoolType, SkinRarity } from '../types/game';
 import { playSound } from '../utils/audio';
 import { SkinCanvasPreview } from './SkinCanvasPreview';
+import { gameEventBus } from '../game/eventBus';
 
 export function WardrobeV2Modal() {
   const user = useGameStore((s) => s.user);
@@ -224,6 +225,13 @@ export function WardrobeV2Modal() {
                   data-testid={`skin-action-${skin.id}`}
                   onClick={() => {
                     if (isOwned) {
+                      if (tab === 'avatar') {
+                        gameEventBus.emit('game:localProfilePreview', {
+                          nickname: user.nickname,
+                          avatarId: skin.id,
+                          duckId: user.duck_id,
+                        });
+                      }
                       void equipV2Skin(tab, skin.id);
                     } else {
                       playSound('click_pop');

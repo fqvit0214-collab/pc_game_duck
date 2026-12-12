@@ -287,14 +287,20 @@ export function Town3DView() {
       true
     );
 
+    let localPreviewProfile: { nickname: string; avatarId: string; duckId: string } | null = null;
+
     const syncLocalProfileFromStore = () => {
-      const profile = useGameStore.getState().user;
+      const profile = localPreviewProfile ?? {
+        nickname: useGameStore.getState().user.nickname,
+        avatarId: useGameStore.getState().user.avatar_id,
+        duckId: useGameStore.getState().user.duck_id,
+      };
       if (
         profile.nickname !== localActor.nickname ||
-        profile.avatar_id !== localActor.avatarId ||
-        profile.duck_id !== localActor.duckId
+        profile.avatarId !== localActor.avatarId ||
+        profile.duckId !== localActor.duckId
       ) {
-        swapActorRigs(localActor, profile.nickname, profile.avatar_id, profile.duck_id);
+        swapActorRigs(localActor, profile.nickname, profile.avatarId, profile.duckId);
       }
     };
 
@@ -548,6 +554,11 @@ export function Town3DView() {
         startWalkTo2D(x, y);
       }),
       gameEventBus.on('game:localProfileUpdated', ({ nickname, avatarId, duckId }) => {
+        localPreviewProfile = null;
+        swapActorRigs(localActor, nickname, avatarId, duckId);
+      }),
+      gameEventBus.on('game:localProfilePreview', ({ nickname, avatarId, duckId }) => {
+        localPreviewProfile = { nickname, avatarId, duckId };
         swapActorRigs(localActor, nickname, avatarId, duckId);
       }),
       gameEventBus.on('game:localEmote', ({ emoteId, text }) => {

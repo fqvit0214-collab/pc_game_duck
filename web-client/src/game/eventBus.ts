@@ -5,6 +5,7 @@ export interface GameEventMap {
   'game:teleport': { x: number; y: number; label?: string; silent?: boolean };
   'game:walkTo': { x: number; y: number };
   'game:localProfileUpdated': { nickname: string; avatarId: string; duckId: string };
+  'game:localProfilePreview': { nickname: string; avatarId: string; duckId: string };
   'game:localEmote': { emoteId: string; text: string };
   'game:localV2Action': { kind: V2ActionKind; id: string };
   'game:spawnParticles': { targetUserId?: string; kind: 'hearts' | 'sparkles' };

@@ -4,6 +4,7 @@ import { getAnyAvatarDisplay } from '../constants/catalogV2';
 import { useGameStore } from '../store/useGameStore';
 import { playSound } from '../utils/audio';
 import { SkinCanvasPreview } from './SkinCanvasPreview';
+import { gameEventBus } from '../game/eventBus';
 
 export function AvatarModal() {
   const user = useGameStore((s) => s.user);
@@ -88,6 +89,11 @@ export function AvatarModal() {
                   onClick={() => {
                     playSound('click_pop');
                     setSelectedAvatar(item.id);
+                    gameEventBus.emit('game:localProfilePreview', {
+                      nickname: user.nickname,
+                      avatarId: item.id,
+                      duckId: user.duck_id,
+                    });
                   }}
                   className={`relative rounded-2xl p-2.5 flex flex-col items-center gap-1.5 border-2 transition cursor-pointer ${
                     active
