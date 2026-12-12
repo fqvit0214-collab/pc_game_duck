@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getAvatarMeta, getDuckMeta } from '../constants/catalog';
+import { getDuckMeta } from '../constants/catalog';
+import { DUCK_SKIN_V2_MAP } from '../constants/catalogV2';
+import { drawCallDuck } from '../game/v2CanvasRenderer';
 import { useGameStore } from '../store/useGameStore';
 import { playSound } from '../utils/audio';
+import { SkinCanvasPreview } from './SkinCanvasPreview';
 
 interface FallingItem {
   x: number;
@@ -131,8 +134,19 @@ export function MiniGameModal() {
     }
   };
 
+  const v2DuckSkin = DUCK_SKIN_V2_MAP[user.duck_id];
+
   const drawDuckOnCanvas = useCallback(
     (ctx: CanvasRenderingContext2D, x: number, wobble = 0) => {
+      if (v2DuckSkin) {
+        drawCallDuck(ctx, x, CANVAS_H - 46, v2DuckSkin, {
+          scale: 1.35,
+          waddle: wobble,
+          expr: 'happy',
+          act: 'idle',
+        });
+        return;
+      }
       const duckImg = imagesRef.current[duckMeta.asset];
       // Soft ground shadow under duck
       ctx.save();
@@ -155,7 +169,7 @@ export function MiniGameModal() {
       }
       ctx.restore();
     },
-    [duckMeta.asset]
+    [duckMeta.asset, v2DuckSkin]
   );
 
   const drawIdle = useCallback(
@@ -460,7 +474,6 @@ export function MiniGameModal() {
                 </div>
               ) : (
                 leaderboard.map((entry, idx) => {
-                  const av = getAvatarMeta(entry.avatar_id);
                   const isMe = entry.userId === user.id;
                   return (
                     <div
@@ -483,7 +496,7 @@ export function MiniGameModal() {
                         >
                           {idx + 1}
                         </span>
-                        <img src={av.asset} alt={av.label} className="w-8 h-8 object-contain shrink-0" />
+                        <SkinCanvasPreview pool="avatar" skinId={entry.avatar_id} width={32} height={32} />
                         <span className="text-xs font-bold text-amber-950 truncate">
                           {entry.nickname}
                           {isMe ? ' (我)' : ''}

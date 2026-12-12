@@ -40,6 +40,9 @@ export function PhaserGame() {
     const unsubModal = gameEventBus.on('ui:openModal', ({ modal, shopTab }) => {
       useGameStore.getState().setActiveModal(modal, shopTab);
     });
+    const unsubEnterHome = gameEventBus.on('ui:enterHome', () => {
+      useGameStore.getState().setSceneMode('home');
+    });
     const unsubSelect = gameEventBus.on('ui:selectRemotePlayer', ({ userId }) => {
       useGameStore.getState().setSelectedPlayerId(userId);
     });
@@ -48,6 +51,7 @@ export function PhaserGame() {
       unsubMoved();
       unsubWalkTarget();
       unsubModal();
+      unsubEnterHome();
       unsubSelect();
       game.destroy(true);
     };

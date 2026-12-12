@@ -1,7 +1,15 @@
 import { io, type Socket } from 'socket.io-client';
 import { gameEventBus } from '../game/eventBus';
 import { useGameStore } from '../store/useGameStore';
-import type { Dir4, FriendItem, PendingFriendRequest, RemotePlayer, WireDir } from '../types/game';
+import type {
+  Dir4,
+  FriendItem,
+  PendingFriendRequest,
+  Pose3D,
+  RemotePlayer,
+  V2ActionKind,
+  WireDir,
+} from '../types/game';
 import { playSound } from '../utils/audio';
 
 interface JoinParams {
@@ -18,7 +26,7 @@ class SocketClientManager {
   private socket: Socket | null = null;
   private lastMoveSentAt = 0;
   private pendingMoveTimer: number | null = null;
-  private queuedMove: { x: number; y: number; dir: Dir4 } | null = null;
+  private queuedMove: ({ x: number; y: number; dir: Dir4 } & Pose3D) | null = null;
 
   connect(serverUrl: string, joinParams: JoinParams): void {
     if (this.socket) {
@@ -72,10 +80,16 @@ class SocketClientManager {
 
     socket.on(
       'player:move',
-      (payload: { userId: string; x: number; y: number; dir: WireDir; zone?: string }) => {
+      (payload: { userId: string; x: number; y: number; dir: WireDir; zone?: string } & Pose3D) => {
         useGameStore
           .getState()
-          .updateRemotePlayerPos(payload.userId, payload.x, payload.y, payload.dir, payload.zone);
+          .updateRemotePlayerPos(payload.userId, payload.x, payload.y, payload.dir, payload.zone, {
+            yaw: payload.yaw,
+            speed: payload.speed,
+            duckX: payload.duckX,
+            duckZ: payload.duckZ,
+            duckYaw: payload.duckYaw,
+          });
       }
     );
 
@@ -117,6 +131,17 @@ class SocketClientManager {
       }
     });
 
+    socket.on('player:v2Action', (payload: { userId: string; kind: V2ActionKind; id: string }) => {
+      const myId = useGameStore.getState().user.id;
+      if (payload.userId !== myId && payload.kind && payload.id) {
+        gameEventBus.emit('game:remoteV2Action', {
+          userId: payload.userId,
+          kind: payload.kind,
+          id: payload.id,
+        });
+      }
+    });
+
     socket.on(
       'player:petDuck',
       (payload: { fromUserId: string; fromNickname: string; targetUserId: string }) => {
@@ -149,11 +174,20 @@ class SocketClientManager {
     });
   }
 
-  emitMove(x: number, y: number, dir: Dir4): void {
+  emitMove(x: number, y: number, dir: Dir4, pose3d?: Pose3D): void {
     if (!this.socket?.connected) return;
     const now = Date.now();
-    const rounded = { x: Math.round(x), y: Math.round(y), dir };
-    if (now - this.lastMoveSentAt >= 50) {
+    const rounded: { x: number; y: number; dir: Dir4 } & Pose3D = {
+      x: Math.round(x),
+      y: Math.round(y),
+      dir,
+      ...(pose3d?.yaw !== undefined ? { yaw: Number(pose3d.yaw.toFixed(3)) } : {}),
+      ...(pose3d?.speed !== undefined ? { speed: Number(pose3d.speed.toFixed(2)) } : {}),
+      ...(pose3d?.duckX !== undefined ? { duckX: Number(pose3d.duckX.toFixed(2)) } : {}),
+      ...(pose3d?.duckZ !== undefined ? { duckZ: Number(pose3d.duckZ.toFixed(2)) } : {}),
+      ...(pose3d?.duckYaw !== undefined ? { duckYaw: Number(pose3d.duckYaw.toFixed(3)) } : {}),
+    };
+    if (now - this.lastMoveSentAt >= 65) {
       this.lastMoveSentAt = now;
       this.queuedMove = null;
       this.socket.emit('player:move', rounded);
@@ -161,7 +195,7 @@ class SocketClientManager {
     }
     this.queuedMove = rounded;
     if (this.pendingMoveTimer === null) {
-      const wait = Math.max(10, 50 - (now - this.lastMoveSentAt));
+      const wait = Math.max(12, 65 - (now - this.lastMoveSentAt));
       this.pendingMoveTimer = window.setTimeout(() => {
         this.pendingMoveTimer = null;
         if (this.queuedMove && this.socket?.connected) {
@@ -186,6 +220,11 @@ class SocketClientManager {
   emitEmote(emoteId: string, text: string): void {
     if (!this.socket?.connected) return;
     this.socket.emit('player:emote', { emoteId, text });
+  }
+
+  emitV2Action(kind: V2ActionKind, id: string): void {
+    if (!this.socket?.connected) return;
+    this.socket.emit('player:v2Action', { kind, id });
   }
 
   emitPetDuck(targetUserId: string): void {

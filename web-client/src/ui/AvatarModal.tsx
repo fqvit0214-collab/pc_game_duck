@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { AVATAR_CATALOG, getAvatarMeta, getDuckMeta } from '../constants/catalog';
+import { AVATAR_CATALOG } from '../constants/catalog';
+import { getAnyAvatarDisplay } from '../constants/catalogV2';
 import { useGameStore } from '../store/useGameStore';
 import { playSound } from '../utils/audio';
+import { SkinCanvasPreview } from './SkinCanvasPreview';
 
 export function AvatarModal() {
   const user = useGameStore((s) => s.user);
@@ -13,8 +15,7 @@ export function AvatarModal() {
   const [selectedAvatar, setSelectedAvatar] = useState(user.avatar_id);
   const [saving, setSaving] = useState(false);
 
-  const currentAvatar = getAvatarMeta(selectedAvatar);
-  const currentDuck = getDuckMeta(user.duck_id);
+  const currentAvatar = getAnyAvatarDisplay(selectedAvatar);
 
   const handleSave = async () => {
     const trimmed = nickname.trim();
@@ -36,10 +37,10 @@ export function AvatarModal() {
       className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] flex items-center justify-center p-4"
     >
       <div className="wood-card modal-pop rounded-3xl w-full max-w-2xl max-h-[86vh] flex flex-col overflow-hidden">
-        <div className="px-5 py-3.5 bg-gradient-to-r from-sky-100 via-cyan-50 to-amber-50 border-b-2 border-amber-200 flex items-center justify-between">
+        <div className="px-5 py-3.5 bg-gradient-to-r from-sky-100 via-cyan-50 to-amber-50 border-b-2 border-amber-200 flex items-center justify-between gap-2">
           <div>
             <h2 className="text-base sm:text-lg font-extrabold text-amber-950">👕 我的形象自定义</h2>
-            <p className="text-xs text-amber-800">选择 6 套可爱服装并修改昵称，保存后自动持久化</p>
+            <p className="text-xs text-amber-800">选择 6 套经典服装并修改昵称，也可前往 200 款皮肤图鉴切换更多造型</p>
           </div>
           <button
             type="button"
@@ -48,7 +49,7 @@ export function AvatarModal() {
               playSound('click_pop');
               setActiveModal(null);
             }}
-            className="w-8 h-8 rounded-full bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 font-bold cursor-pointer"
+            className="w-8 h-8 rounded-full bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 font-bold cursor-pointer shrink-0"
           >
             ✕
           </button>
@@ -57,16 +58,8 @@ export function AvatarModal() {
         <div className="p-5 overflow-y-auto custom-scroll grid grid-cols-1 sm:grid-cols-5 gap-4">
           <div className="sm:col-span-2 bg-gradient-to-b from-amber-50 to-emerald-50 rounded-2xl border-2 border-amber-200 p-4 flex flex-col items-center justify-between">
             <div className="flex items-end justify-center gap-1 h-44 w-full">
-              <img
-                src={currentAvatar.asset}
-                alt={currentAvatar.label}
-                className="h-40 object-contain drop-shadow"
-              />
-              <img
-                src={currentDuck.asset}
-                alt={currentDuck.label}
-                className="h-24 object-contain drop-shadow -ml-2"
-              />
+              <SkinCanvasPreview pool="avatar" skinId={selectedAvatar} width={132} height={152} className="drop-shadow" />
+              <SkinCanvasPreview pool="duck" skinId={user.duck_id} width={88} height={96} className="drop-shadow -ml-3" />
             </div>
             <div className="text-xs font-bold text-amber-900 bg-white/80 px-3 py-1 rounded-full border border-amber-200 mt-1">
               {currentAvatar.label}
@@ -117,17 +110,29 @@ export function AvatarModal() {
           </div>
         </div>
 
-        <div className="px-5 py-3 bg-amber-50 border-t-2 border-amber-200 flex items-center justify-between">
+        <div className="px-5 py-3 bg-amber-50 border-t-2 border-amber-200 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-amber-800">我的好友码：{user.friend_code}</span>
-          <button
-            type="button"
-            disabled={saving}
-            data-testid="btn-save-avatar"
-            onClick={() => void handleSave()}
-            className="btn-cute px-6 py-2 rounded-full bg-amber-400 hover:bg-amber-300 border border-amber-500 text-amber-950 text-sm font-bold cursor-pointer disabled:opacity-60"
-          >
-            {saving ? '保存中...' : '保存形象'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click_pop');
+                setActiveModal('wardrobe_v2');
+              }}
+              className="btn-cute px-3.5 py-2 rounded-full bg-purple-100 hover:bg-purple-200 border border-purple-300 text-purple-950 text-xs font-extrabold cursor-pointer"
+            >
+              ✨ 100款人物皮肤图鉴
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              data-testid="btn-save-avatar"
+              onClick={() => void handleSave()}
+              className="btn-cute px-6 py-2 rounded-full bg-amber-400 hover:bg-amber-300 border border-amber-500 text-amber-950 text-sm font-bold cursor-pointer disabled:opacity-60"
+            >
+              {saving ? '保存中...' : '保存形象'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

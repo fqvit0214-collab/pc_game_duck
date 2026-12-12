@@ -7,12 +7,21 @@ import {
   WORLD_WIDTH,
   type BuildingConfig,
 } from '../constants/catalog';
+import {
+  AVATAR_SKIN_V2_MAP,
+  COZY_HOME_BUILDING,
+  DUCK_SKIN_V2_MAP,
+  findV2ActionMeta,
+  isV2AvatarId,
+  isV2DuckId,
+} from '../constants/catalogV2';
 import { useGameStore } from '../store/useGameStore';
-import type { RemotePlayer } from '../types/game';
+import type { RemotePlayer, V2ActionKind } from '../types/game';
 import { playSound } from '../utils/audio';
 import { calcDir4, DIR_TO_FRAME, getDuckFollowTarget, normalizeDir4, type Dir4 } from './direction4';
 import { gameEventBus } from './eventBus';
 import { findSmoothPath, isWalkableWorld, snapToWalkableWorld, type GridPoint } from './pathfinding';
+import { createV2SpriteCanvas } from './v2CanvasRenderer';
 
 interface NameplateParts {
   bg: Phaser.GameObjects.Graphics;
@@ -98,6 +107,8 @@ export class TownScene extends Phaser.Scene {
   private local!: CharacterVisual;
   private localWaypoints: GridPoint[] = [];
   private pendingBuilding: BuildingConfig | null = null;
+  private pendingEnterHome = false;
+  private lastV2Action: { kind: V2ActionKind; id: string; at: number } | null = null;
   private pathGraphics?: Phaser.GameObjects.Graphics;
   private targetMarker?: Phaser.GameObjects.Container;
   private targetRing?: Phaser.GameObjects.Arc;
@@ -143,6 +154,7 @@ export class TownScene extends Phaser.Scene {
     this.buildFountain();
     this.buildPondDetails();
     this.buildBuildings();
+    this.buildCozyHomeBuilding();
     this.buildTrees();
     this.buildAmbientPetals();
 
@@ -653,6 +665,166 @@ export class TownScene extends Phaser.Scene {
     }
   }
 
+  private buildCozyHomeBuilding(): void {
+    const texKey = 'building_cozy_home';
+    if (!this.textures.exists(texKey)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 260;
+      canvas.height = 220;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        // Chimney
+        ctx.fillStyle = '#d97757';
+        ctx.strokeStyle = '#9a3412';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(172, 24, 28, 52, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cozy smoke puffs
+        ctx.fillStyle = 'rgba(255,255,255,0.78)';
+        ctx.beginPath();
+        ctx.arc(192, 16, 8, 0, Math.PI * 2);
+        ctx.arc(204, 10, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Walls
+        ctx.fillStyle = '#fff7e6';
+        ctx.strokeStyle = '#c9975b';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(38, 86, 184, 114, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        // Warm roof
+        ctx.fillStyle = '#f97316';
+        ctx.strokeStyle = '#9a3412';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(18, 100);
+        ctx.lineTo(130, 22);
+        ctx.lineTo(242, 100);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Roof scalloped trim
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(34, 94, 192, 9);
+
+        // Arched wooden door
+        ctx.fillStyle = '#b45309';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(104, 134, 52, 66, [26, 26, 4, 4]);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(144, 168, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glowing windows
+        [
+          [56, 124],
+          [172, 124],
+        ].forEach(([wx, wy]) => {
+          ctx.fillStyle = '#fef08a';
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(wx, wy, 34, 34, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(wx + 17, wy);
+          ctx.lineTo(wx + 17, wy + 34);
+          ctx.moveTo(wx, wy + 17);
+          ctx.lineTo(wx + 34, wy + 17);
+          ctx.stroke();
+        });
+
+        // Duck wreath above door
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(130, 114, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Flower box base
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.roundRect(36, 192, 62, 14, 6);
+        ctx.roundRect(162, 192, 62, 14, 6);
+        ctx.fill();
+        ['#fb7185', '#fde047', '#f472b6'].forEach((col, i) => {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(48 + i * 18, 194, 5, 0, Math.PI * 2);
+          ctx.arc(174 + i * 18, 194, 5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+      this.textures.addCanvas(texKey, canvas);
+    }
+
+    const bx = COZY_HOME_BUILDING.x;
+    const by = COZY_HOME_BUILDING.y;
+
+    this.add.ellipse(bx, by + 18, 224, 54, 0x3b4d2b, 0.18).setDepth(by - 10);
+
+    const img = this.add
+      .image(bx, by + 24, texKey)
+      .setOrigin(0.5, 0.88)
+      .setScale(0.76)
+      .setDepth(by)
+      .setInteractive({ useHandCursor: true });
+
+    const plaque = this.createRoundedPlaque(
+      bx,
+      by + 42,
+      `🏡 ${COZY_HOME_BUILDING.name} · ${COZY_HOME_BUILDING.subtitle}`,
+      0xfffbeb,
+      0xf59e0b,
+      by + 6,
+      '12px'
+    );
+
+    img.on('pointerover', () => {
+      if (this.inputLocked) return;
+      this.tweens.add({ targets: img, scale: 0.8, duration: 120, ease: 'Sine.easeOut' });
+      this.tweens.add({ targets: plaque.container, scale: 1.04, duration: 120, ease: 'Sine.easeOut' });
+    });
+    img.on('pointerout', () => {
+      this.tweens.add({ targets: img, scale: 0.76, duration: 120, ease: 'Sine.easeOut' });
+      this.tweens.add({ targets: plaque.container, scale: 1, duration: 120, ease: 'Sine.easeOut' });
+    });
+    img.on(
+      'pointerdown',
+      (_pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event: Phaser.Types.Input.EventData) => {
+        event.stopPropagation();
+        if (this.inputLocked) return;
+        playSound('click_pop');
+        const doorX = bx;
+        const doorY = by + 68;
+        const dist = Math.hypot(doorX - this.local.container.x, doorY - this.local.container.y);
+        if (dist <= 260) {
+          this.clearWalkTarget();
+          gameEventBus.emit('ui:enterHome', { fromBuilding: true });
+        } else {
+          this.pendingBuilding = null;
+          this.pendingEnterHome = true;
+          this.startWalkTo(doorX, doorY);
+        }
+      }
+    );
+  }
+
   private buildTrees(): void {
     for (const tr of TREE_PLACEMENTS) {
       this.add
@@ -701,6 +873,7 @@ export class TownScene extends Phaser.Scene {
   private clearWalkTarget(): void {
     this.localWaypoints = [];
     this.pendingBuilding = null;
+    this.pendingEnterHome = false;
     this.pathGraphics?.clear();
     this.targetMarker?.setVisible(false);
     gameEventBus.emit('ui:walkTargetChanged', { target: null });
@@ -839,8 +1012,36 @@ export class TownScene extends Phaser.Scene {
     this.showBubbleParts(visual.bubble, text, 3400, 0xf59e0b);
   }
 
+  private ensureV2Texture(
+    part: 'avatar' | 'duck',
+    skinId: string,
+    expr = 'happy',
+    act = 'idle'
+  ): string | null {
+    const skin = part === 'avatar' ? AVATAR_SKIN_V2_MAP[skinId] : DUCK_SKIN_V2_MAP[skinId];
+    if (!skin) return null;
+    const isDefault = expr === 'happy' && act === 'idle';
+    const texKey = isDefault ? skinId : `${skinId}__${expr}__${act}`;
+    if (!this.textures.exists(texKey)) {
+      const canvas = createV2SpriteCanvas(part, skin, expr, act);
+      this.textures.addCanvas(texKey, canvas);
+    }
+    return texKey;
+  }
+
   private applyDirectionalTexture(visual: CharacterVisual, part: 'avatar' | 'duck'): void {
     if (part === 'avatar') {
+      if (isV2AvatarId(visual.avatarId)) {
+        const texKey = this.ensureV2Texture('avatar', visual.avatarId) ?? 'avatar_01_overalls';
+        visual.baseAvatarScale = 0.56;
+        visual.sprite.setTexture(texKey);
+        visual.sprite.setOrigin(0.5, 0.88);
+        visual.sprite.setFlipX(visual.dir === 'left');
+        if (!visual.emotePlaying) {
+          visual.sprite.setScale(visual.baseAvatarScale);
+        }
+        return;
+      }
       const sheetKey = `${visual.avatarId}_4dir`;
       if (this.textures.exists(sheetKey)) {
         visual.baseAvatarScale = 0.43;
@@ -856,6 +1057,18 @@ export class TownScene extends Phaser.Scene {
       }
       if (!visual.emotePlaying) {
         visual.sprite.setScale(visual.baseAvatarScale);
+      }
+      return;
+    }
+
+    if (isV2DuckId(visual.duckId)) {
+      const texKey = this.ensureV2Texture('duck', visual.duckId) ?? 'duck_01_snow';
+      visual.baseDuckScale = 0.46;
+      visual.duckSprite.setTexture(texKey);
+      visual.duckSprite.setOrigin(0.5, 0.84);
+      visual.duckSprite.setFlipX(visual.duckDir === 'left');
+      if (!visual.emotePlaying) {
+        visual.duckSprite.setScale(visual.baseDuckScale);
       }
       return;
     }
@@ -1256,6 +1469,255 @@ export class TownScene extends Phaser.Scene {
     this.trackEmoteTimer(visual, 1250, () => this.cancelEmote(visual));
   }
 
+  private playV2Action(
+    visual: CharacterVisual,
+    kind: V2ActionKind,
+    id: string,
+    isLocal: boolean
+  ): void {
+    const meta = findV2ActionMeta(kind, id);
+    if (!meta) return;
+
+    this.cancelEmote(visual);
+    visual.emotePlaying = true;
+    visual.activeEmoteId = `${kind}:${id}`;
+    if (isLocal) {
+      this.lastV2Action = { kind, id, at: Date.now() };
+    }
+
+    const px = visual.container.x;
+    const py = visual.container.y;
+    const dx = visual.duckContainer.x;
+    const dy = visual.duckContainer.y;
+    const avS = visual.baseAvatarScale;
+    const dkS = visual.baseDuckScale;
+
+    const applyV2ExprAct = (part: 'avatar' | 'duck', expr: string, act: string) => {
+      const skinId = part === 'avatar' ? visual.avatarId : visual.duckId;
+      const texKey = this.ensureV2Texture(part, skinId, expr, act);
+      if (!texKey) return;
+      if (part === 'avatar') {
+        visual.sprite.setTexture(texKey);
+      } else {
+        visual.duckSprite.setTexture(texKey);
+      }
+    };
+
+    if (kind === 'combos') {
+      if (id === 'combo_dance') {
+        applyV2ExprAct('avatar', 'starry', 'dance');
+        applyV2ExprAct('duck', 'happy', 'dance');
+        this.showBubbleParts(visual.bubble, '🎶 一起摇摆吧！', 2400, 0xf59e0b);
+        this.showBubbleParts(visual.duckBubble, '🎵 嘎嘎摇摆舞！', 2400, 0xf59e0b);
+        this.trackEmoteTween(visual, {
+          targets: visual.sprite,
+          y: -10,
+          rotation: { from: -0.14, to: 0.14 },
+          duration: 180,
+          yoyo: true,
+          repeat: 3,
+          ease: 'Sine.easeInOut',
+        });
+        this.trackEmoteTween(visual, {
+          targets: visual.duckSprite,
+          y: -12,
+          rotation: { from: 0.2, to: -0.2 },
+          duration: 180,
+          yoyo: true,
+          repeat: 3,
+          ease: 'Sine.easeInOut',
+        });
+        this.spawnEmoteSymbols(px, py - 24, ['🎵', '🎶', '✨'], 7);
+        this.spawnEmoteSymbols(dx, dy - 16, ['🎵', '⭐'], 6);
+      } else if (id === 'combo_pet') {
+        applyV2ExprAct('avatar', 'love', 'pet');
+        applyV2ExprAct('duck', 'love', 'nuzzle');
+        this.showBubbleParts(visual.bubble, '💖 好乖的小鸭鸭~', 2400, 0xf43f5e);
+        this.showBubbleParts(visual.duckBubble, '💕 贴贴主人最喜欢你！', 2400, 0xf43f5e);
+        this.trackEmoteTween(visual, {
+          targets: visual.sprite,
+          rotation: 0.14,
+          y: -4,
+          duration: 240,
+          yoyo: true,
+          repeat: 2,
+        });
+        this.trackEmoteTween(visual, {
+          targets: visual.duckSprite,
+          scaleX: dkS * 1.12,
+          scaleY: dkS * 0.92,
+          y: -6,
+          duration: 210,
+          yoyo: true,
+          repeat: 3,
+        });
+        this.spawnEmoteSymbols(dx, dy - 18, ['💖', '❤️', '💕', '✨'], 9);
+      } else if (id === 'combo_nap') {
+        applyV2ExprAct('avatar', 'sleepy', 'sleep');
+        applyV2ExprAct('duck', 'sleepy', 'nap');
+        this.showBubbleParts(visual.bubble, '🌙 晚安小鸭鸭...', 2600, 0x6366f1);
+        this.showBubbleParts(visual.duckBubble, '💤 Zzz...', 2600, 0x6366f1);
+        this.trackEmoteTween(visual, {
+          targets: visual.sprite,
+          y: 8,
+          rotation: 0.18,
+          duration: 420,
+          yoyo: true,
+          repeat: 1,
+        });
+        this.trackEmoteTween(visual, {
+          targets: visual.duckSprite,
+          scaleY: dkS * 0.8,
+          y: 8,
+          duration: 420,
+          yoyo: true,
+          repeat: 1,
+        });
+        this.spawnEmoteSymbols(px, py - 24, ['💤', '🌙'], 5);
+        this.spawnEmoteSymbols(dx, dy - 14, ['💤'], 4);
+      } else {
+        applyV2ExprAct('avatar', 'happy', 'jump');
+        applyV2ExprAct('duck', 'quack', 'hop');
+        this.showBubbleParts(visual.bubble, '🎉 耶！太棒啦！', 2400, 0xf59e0b);
+        this.showBubbleParts(visual.duckBubble, '✨ 嘎嘎冲呀！', 2400, 0xf59e0b);
+        this.trackEmoteTween(visual, {
+          targets: visual.sprite,
+          y: -26,
+          scaleY: avS * 1.08,
+          duration: 200,
+          yoyo: true,
+          repeat: 2,
+          ease: 'Quad.easeOut',
+        });
+        this.trackEmoteTween(visual, {
+          targets: visual.duckSprite,
+          y: -22,
+          scaleY: dkS * 1.12,
+          duration: 190,
+          yoyo: true,
+          repeat: 2,
+          ease: 'Quad.easeOut',
+        });
+        this.spawnEmoteSymbols(px, py - 24, ['🎉', '✨', '⭐'], 9);
+      }
+      this.trackEmoteTimer(visual, 1550, () => this.cancelEmote(visual));
+      return;
+    }
+
+    if (kind === 'humanExpr') {
+      applyV2ExprAct('avatar', id, 'idle');
+      this.showBubbleParts(visual.bubble, `${meta.icon} ${meta.label}！`, 2200, 0xf59e0b);
+      this.trackEmoteTween(visual, {
+        targets: visual.sprite,
+        scaleX: avS * 1.07,
+        scaleY: avS * 1.07,
+        y: -6,
+        duration: 210,
+        yoyo: true,
+        repeat: 1,
+      });
+      this.spawnEmoteSymbols(px, py - 26, [meta.icon, '✨'], 6);
+    } else if (kind === 'humanAct') {
+      applyV2ExprAct('avatar', 'happy', id);
+      this.showBubbleParts(visual.bubble, `${meta.icon} ${meta.label}`, 2200, 0x0ea5e9);
+      if (id === 'jump') {
+        this.trackEmoteTween(visual, {
+          targets: visual.sprite,
+          y: -26,
+          duration: 210,
+          yoyo: true,
+          repeat: 2,
+          ease: 'Quad.easeOut',
+        });
+      } else if (id === 'dance' || id === 'wave') {
+        this.trackEmoteTween(visual, {
+          targets: visual.sprite,
+          rotation: { from: -0.15, to: 0.15 },
+          y: -8,
+          duration: 180,
+          yoyo: true,
+          repeat: 3,
+        });
+      } else if (id === 'sit' || id === 'sleep') {
+        this.trackEmoteTween(visual, {
+          targets: visual.sprite,
+          y: 10,
+          rotation: id === 'sleep' ? 0.2 : 0,
+          duration: 360,
+          yoyo: true,
+          repeat: 1,
+        });
+      } else {
+        this.trackEmoteTween(visual, {
+          targets: visual.sprite,
+          rotation: 0.14,
+          y: -4,
+          duration: 200,
+          yoyo: true,
+          repeat: 2,
+        });
+      }
+      this.spawnEmoteSymbols(px, py - 24, [meta.icon, id === 'dance' ? '🎵' : '✨'], 6);
+    } else if (kind === 'duckExpr') {
+      applyV2ExprAct('duck', id, 'idle');
+      this.showBubbleParts(visual.duckBubble, `${meta.icon} 嘎嘎(${meta.label})`, 2200, 0xf59e0b);
+      this.trackEmoteTween(visual, {
+        targets: visual.duckSprite,
+        scaleX: dkS * 1.12,
+        scaleY: dkS * 0.92,
+        y: -8,
+        duration: 180,
+        yoyo: true,
+        repeat: 2,
+      });
+      this.spawnEmoteSymbols(dx, dy - 18, [meta.icon, '✨'], 6);
+    } else if (kind === 'duckAct') {
+      applyV2ExprAct('duck', 'happy', id);
+      this.showBubbleParts(visual.duckBubble, `${meta.icon} ${meta.label}`, 2200, 0xf97316);
+      if (id === 'hop' || id === 'flap') {
+        this.trackEmoteTween(visual, {
+          targets: visual.duckSprite,
+          y: -22,
+          scaleX: dkS * 1.12,
+          duration: 180,
+          yoyo: true,
+          repeat: 2,
+          ease: 'Quad.easeOut',
+        });
+      } else if (id === 'spin') {
+        this.trackEmoteTween(visual, {
+          targets: visual.duckSprite,
+          scaleX: { from: dkS, to: -dkS },
+          y: -10,
+          duration: 170,
+          yoyo: true,
+          repeat: 2,
+        });
+      } else if (id === 'nap') {
+        this.trackEmoteTween(visual, {
+          targets: visual.duckSprite,
+          scaleY: dkS * 0.78,
+          y: 8,
+          duration: 380,
+          yoyo: true,
+          repeat: 1,
+        });
+      } else {
+        this.trackEmoteTween(visual, {
+          targets: visual.duckSprite,
+          rotation: { from: -0.2, to: 0.2 },
+          y: -8,
+          duration: 170,
+          yoyo: true,
+          repeat: 3,
+        });
+      }
+      this.spawnEmoteSymbols(dx, dy - 16, [meta.icon, id === 'flap' ? '🪶' : '✨'], 7);
+    }
+
+    this.trackEmoteTimer(visual, 1450, () => this.cancelEmote(visual));
+  }
+
   private createCharacterVisual(
     x: number,
     y: number,
@@ -1265,6 +1727,12 @@ export class TownScene extends Phaser.Scene {
     isLocal: boolean,
     initialDir: Dir4 = 'down'
   ): CharacterVisual {
+    if (isV2AvatarId(avatarId)) {
+      this.ensureV2Texture('avatar', avatarId);
+    }
+    if (isV2DuckId(duckId)) {
+      this.ensureV2Texture('duck', duckId);
+    }
     const safeAvatar = this.textures.exists(avatarId) ? avatarId : 'avatar_01_overalls';
     const safeDuck = this.textures.exists(duckId) ? duckId : 'duck_01_snow';
 
@@ -1421,6 +1889,12 @@ export class TownScene extends Phaser.Scene {
     duckId: string,
     isLocal: boolean
   ): void {
+    if (isV2AvatarId(avatarId)) {
+      this.ensureV2Texture('avatar', avatarId);
+    }
+    if (isV2DuckId(duckId)) {
+      this.ensureV2Texture('duck', duckId);
+    }
     if (this.textures.exists(avatarId) || this.textures.exists(`${avatarId}_4dir`)) {
       visual.avatarId = avatarId;
       this.applyDirectionalTexture(visual, 'avatar');
@@ -1454,6 +1928,7 @@ export class TownScene extends Phaser.Scene {
         if (currentlyOver.length > 0) return;
 
         this.pendingBuilding = null;
+        this.pendingEnterHome = false;
         this.pointerDownAt = Date.now();
         this.isPointerSteering = true;
 
@@ -1516,6 +1991,9 @@ export class TownScene extends Phaser.Scene {
       gameEventBus.on('game:localEmote', ({ emoteId, text }) => {
         this.playDualEmote(this.local, emoteId, text, true);
       }),
+      gameEventBus.on('game:localV2Action', ({ kind, id }) => {
+        this.playV2Action(this.local, kind, id, true);
+      }),
       gameEventBus.on('game:spawnParticles', ({ targetUserId, kind }) => {
         if (!targetUserId || targetUserId === useGameStore.getState().user.id) {
           this.spawnBurstParticles(this.local.duckContainer.x, this.local.duckContainer.y, kind);
@@ -1564,6 +2042,11 @@ export class TownScene extends Phaser.Scene {
         const entity = this.remoteEntities.get(userId);
         if (!entity) return;
         this.playDualEmote(entity.visual, emoteId, text, false);
+      }),
+      gameEventBus.on('game:remoteV2Action', ({ userId, kind, id }) => {
+        const entity = this.remoteEntities.get(userId);
+        if (!entity) return;
+        this.playV2Action(entity.visual, kind, id, false);
       }),
       gameEventBus.on('game:remotePetDuck', ({ targetUserId }) => {
         if (targetUserId === useGameStore.getState().user.id) {
@@ -1730,6 +2213,8 @@ export class TownScene extends Phaser.Scene {
           localDuckDir: this.local.duckDir,
           localEmotePlaying: this.local.emotePlaying,
           localActiveEmoteId: this.local.activeEmoteId,
+          localLastV2Action: this.lastV2Action,
+          cozyHomePos: { x: COZY_HOME_BUILDING.x, y: COZY_HOME_BUILDING.y },
           has4DirSheet: this.textures.exists(`${this.local.avatarId}_4dir`),
           remoteCount: this.remoteEntities.size,
           remotePlayers: Array.from(this.remoteEntities.values()).map((e) => ({
@@ -1852,9 +2337,12 @@ export class TownScene extends Phaser.Scene {
         this.localWaypoints.shift();
         if (this.localWaypoints.length === 0) {
           const arrivalBuilding = this.pendingBuilding;
+          const arrivalHome = this.pendingEnterHome;
           this.clearWalkTarget();
           this.reportLocalPosition(true);
-          if (arrivalBuilding) {
+          if (arrivalHome) {
+            gameEventBus.emit('ui:enterHome', { fromBuilding: true });
+          } else if (arrivalBuilding) {
             gameEventBus.emit('ui:openModal', {
               modal: arrivalBuilding.modal,
               shopTab: arrivalBuilding.shopTab,

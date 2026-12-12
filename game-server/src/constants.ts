@@ -66,13 +66,38 @@ for (const avatar of AVATAR_CATALOG) {
   AVATAR_ALIAS_MAP.set(avatar.shortId, avatar.id);
 }
 
+const V2_AVATAR_ID_RE = /^avatar_(?:00[1-9]|0[1-9]\d|100)$/;
+const V2_DUCK_ID_RE = /^duck_(?:00[1-9]|0[1-9]\d|100)$/;
+
 export function normalizeAvatarId(input?: string | null): string | null {
   if (!input || typeof input !== 'string') return null;
-  return AVATAR_ALIAS_MAP.get(input.trim()) ?? null;
+  const trimmed = input.trim();
+  const classic = AVATAR_ALIAS_MAP.get(trimmed);
+  if (classic) return classic;
+  if (V2_AVATAR_ID_RE.test(trimmed)) return trimmed;
+  return null;
 }
 
 export function isValidDuckId(input?: string | null): input is string {
-  return typeof input === 'string' && DUCK_ID_SET.has(input.trim());
+  if (typeof input !== 'string') return false;
+  const trimmed = input.trim();
+  return DUCK_ID_SET.has(trimmed) || V2_DUCK_ID_RE.test(trimmed);
+}
+
+export type V2ActionKind = 'combos' | 'humanExpr' | 'humanAct' | 'duckExpr' | 'duckAct';
+
+const V2_WHITELIST: Record<V2ActionKind, Set<string>> = {
+  combos: new Set(['combo_dance', 'combo_pet', 'combo_nap', 'combo_cheer']),
+  humanExpr: new Set(['happy', 'wink', 'love', 'starry', 'shy', 'sleepy', 'surprised', 'cool']),
+  humanAct: new Set(['idle', 'wave', 'jump', 'dance', 'pet', 'sit', 'sleep']),
+  duckExpr: new Set(['happy', 'love', 'starry', 'quack', 'shy', 'sleepy', 'surprised', 'cool']),
+  duckAct: new Set(['idle', 'flap', 'hop', 'spin', 'nuzzle', 'dance', 'nap']),
+};
+
+export function isValidV2Action(kind?: string, id?: string): kind is V2ActionKind {
+  if (typeof kind !== 'string' || typeof id !== 'string') return false;
+  const set = (V2_WHITELIST as Record<string, Set<string>>)[kind];
+  return Boolean(set && set.has(id.trim()));
 }
 
 export const SHOP_ITEMS: ShopItemMeta[] = [
@@ -178,6 +203,10 @@ export const ALLOWED_EMOTES: EmoteMeta[] = [
 ];
 
 const EMOTE_BY_ID = new Map(ALLOWED_EMOTES.map((emote) => [emote.id, emote]));
+const loveEmote = EMOTE_BY_ID.get('love');
+if (loveEmote) {
+  EMOTE_BY_ID.set('heart', loveEmote);
+}
 const EMOTE_BY_TEXT = new Map(ALLOWED_EMOTES.map((emote) => [emote.text, emote]));
 
 export function resolveSafeEmote(emoteId?: string, text?: string): EmoteMeta | null {

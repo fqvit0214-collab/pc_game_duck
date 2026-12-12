@@ -1,3 +1,18 @@
+# 《鸭鸭小镇》3D 升级（Three.js + .glb）验收增补 — 2026-12-12
+
+| 门禁 | 命令 | 结果 |
+| :--- | :--- | :--- |
+| 门禁 1 资产校验 | `npm run assets:validate` | **20/20 PASS**（10 鸭 0.52m / 6 人 1.35m / 4 建筑 6.0–6.8m，minY=0.00，单文件 13–74 KB，单模型 ≤ 2,512 tris） |
+| 门禁 2 手感 | E2E 3D Gate 场景 | 360° 最短角转向（南→北 yaw 0→π 平滑）、建筑/喷泉/池塘避障吸附、柯尔鸭左后方弹簧跟随、5 灵动图标 64px + 2.5s 冷却环 + 3D 双人编舞 |
+| 门禁 3 双开联机 | `npm run test:smoke:3d` | **PASS**：WebGL2、.glb 20/20、全场景约 27.5k tris（< 80k）、双开 47 FPS、0 报错 0 404，移动与表情跨窗口同步 |
+| 全量 E2E | `npm run test:e2e:1000` | **1102/1102 PASS（0 失败）**（A 420 / D 198 / C 240 / B 143 / E 101） |
+| 门禁 5 安装 | `npm run install:local` | 安装版冷启动约 0.7s、便携版约 9.7s，桌面/开始菜单快捷方式指向 DuckTown.exe |
+
+本轮修复：首帧同步渲染、Windows 遮挡/后台节流导致双开窗口 rAF 暂停、喷泉水面 Z-fighting、相机拉近（10.4m/11.6m）、PCFSoftShadowMap 废弃警告；测试侧修正 v2Action 用例顺序、HUD 遮挡点击、扭蛋稀有度读取与冷却等待竞态。
+新增截图：`16_3d_plaza_overview.png`、`17_3d_dual_emote_choreo.png`、`18_3d_pond_and_buildings.png`。
+
+---
+
 # 《鸭鸭小镇（Duck Town）》v0.2.0 多平台发布级自测验收报告
 
 - **验收日期**：2026-12-12

@@ -21,7 +21,11 @@
     "test:smoke": "node scripts/verify_smoke.mjs",
     "test:e2e:1000": "node scripts/verify_e2e_1000.mjs",
     "install:local": "node scripts/install_local.mjs",
-    "slice:4dir": "python slice_4dir_sprites.py --raw raw_4dir --out web-client/public/assets"
+    "slice:4dir": "python slice_4dir_sprites.py --raw raw_4dir --out web-client/public/assets",
+    "assets:generate": "python blender_pipeline/generate_glb_pure_python.py",
+    "assets:blender": "blender --background --python blender_pipeline/generate_all_assets.py",
+    "assets:validate": "python scripts/validate_glb_assets.py",
+    "test:smoke:3d": "node scripts/verify_3d_smoke.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

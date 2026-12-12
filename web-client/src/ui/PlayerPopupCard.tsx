@@ -1,6 +1,7 @@
-import { getAvatarMeta, getDuckMeta } from '../constants/catalog';
+import { getAnyDuckDisplay } from '../constants/catalogV2';
 import { useGameStore } from '../store/useGameStore';
 import { playSound } from '../utils/audio';
+import { SkinCanvasPreview } from './SkinCanvasPreview';
 
 export function PlayerPopupCard() {
   const selectedPlayerId = useGameStore((s) => s.selectedPlayerId);
@@ -15,8 +16,7 @@ export function PlayerPopupCard() {
   const target = remotePlayers[selectedPlayerId];
   if (!target) return null;
 
-  const avatar = getAvatarMeta(target.avatarId);
-  const duck = getDuckMeta(target.duckId);
+  const duck = getAnyDuckDisplay(target.duckId);
   const isFriend = friends.some((f) => f.id === target.userId);
 
   return (
@@ -39,8 +39,8 @@ export function PlayerPopupCard() {
 
         <div className="flex items-center gap-3 mb-4">
           <div className="w-16 h-16 rounded-2xl bg-sky-100 border-2 border-amber-300 flex items-end justify-center p-1 shrink-0">
-            <img src={avatar.asset} alt={avatar.label} className="h-14 object-contain" />
-            <img src={duck.asset} alt={duck.label} className="h-9 object-contain -ml-2" />
+            <SkinCanvasPreview pool="avatar" skinId={target.avatarId} width={48} height={54} />
+            <SkinCanvasPreview pool="duck" skinId={target.duckId} width={34} height={34} className="-ml-2" />
           </div>
           <div className="min-w-0">
             <h3 className="text-lg font-extrabold text-amber-950 truncate">{target.nickname}</h3>

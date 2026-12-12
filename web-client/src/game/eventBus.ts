@@ -1,25 +1,28 @@
-import type { Dir4, ModalType, RemotePlayer, ShopCategory, WireDir } from '../types/game';
+import type { Dir4, ModalType, Pose3D, RemotePlayer, ShopCategory, V2ActionKind, WireDir } from '../types/game';
 
 export interface GameEventMap {
-  // React -> Phaser
+  // React -> Phaser / Home
   'game:teleport': { x: number; y: number; label?: string; silent?: boolean };
   'game:walkTo': { x: number; y: number };
   'game:localProfileUpdated': { nickname: string; avatarId: string; duckId: string };
   'game:localEmote': { emoteId: string; text: string };
+  'game:localV2Action': { kind: V2ActionKind; id: string };
   'game:spawnParticles': { targetUserId?: string; kind: 'hearts' | 'sparkles' };
   'game:remoteSnapshot': { players: RemotePlayer[] };
   'game:remoteJoined': { player: RemotePlayer };
   'game:remoteLeft': { userId: string };
-  'game:remoteMoved': { userId: string; x: number; y: number; dir: WireDir; zone?: string };
+  'game:remoteMoved': { userId: string; x: number; y: number; dir: WireDir; zone?: string } & Pose3D;
   'game:remoteProfileUpdated': { userId: string; nickname: string; avatarId: string; duckId: string };
   'game:remoteEmote': { userId: string; emoteId: string; text: string };
+  'game:remoteV2Action': { userId: string; kind: V2ActionKind; id: string };
   'game:remotePetDuck': { fromUserId: string; fromNickname: string; targetUserId: string };
   'game:setInputLocked': { locked: boolean };
 
   // Phaser -> React
-  'ui:localMoved': { x: number; y: number; dir: Dir4; zone: string };
+  'ui:localMoved': { x: number; y: number; dir: Dir4; zone: string } & Pose3D;
   'ui:walkTargetChanged': { target: { x: number; y: number } | null };
   'ui:openModal': { modal: ModalType; shopTab?: ShopCategory };
+  'ui:enterHome': { fromBuilding?: boolean };
   'ui:selectRemotePlayer': { userId: string };
   'ui:sceneReady': { ready: boolean };
 }

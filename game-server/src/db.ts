@@ -247,6 +247,29 @@ export function petOwnDuck(
   return { ok: true, user: getUserById(userId)! };
 }
 
+export function adjustUserCoins(
+  userId: string,
+  rawDelta: number,
+  rawMoodDelta = 0
+): { ok: true; user: UserRecord } | { ok: false; status: number; error: string } {
+  const user = getUserById(userId);
+  if (!user) {
+    return { ok: false, status: 404, error: '用户不存在' };
+  }
+  const delta = Math.trunc(Number(rawDelta));
+  if (!Number.isFinite(delta) || delta < -2000 || delta > 2000) {
+    return { ok: false, status: 400, error: '无效的金币变更数额' };
+  }
+  const nextCoins = user.coins + delta;
+  if (nextCoins < 0) {
+    return { ok: false, status: 400, error: '金币不足' };
+  }
+  const moodDelta = Math.max(-20, Math.min(30, Math.trunc(Number(rawMoodDelta) || 0)));
+  const nextMood = clampStat(user.mood + moodDelta);
+  db.prepare('UPDATE users SET coins = ?, mood = ? WHERE id = ?').run(nextCoins, nextMood, userId);
+  return { ok: true, user: getUserById(userId)! };
+}
+
 export function areFriends(userA: string, userB: string): boolean {
   const row = db
     .prepare(

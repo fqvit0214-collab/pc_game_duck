@@ -58,6 +58,19 @@ export async function apiPetOwnDuck(serverUrl: string, userId: string): Promise<
   return res.user;
 }
 
+export async function apiAdjustCoins(
+  serverUrl: string,
+  userId: string,
+  delta: number,
+  moodDelta = 0
+): Promise<UserProfile> {
+  const res = await requestJson<{ ok: true; user: UserProfile }>(serverUrl, '/api/user/coins', {
+    method: 'POST',
+    body: JSON.stringify({ userId, delta, moodDelta }),
+  });
+  return res.user;
+}
+
 export async function apiGetFriends(
   serverUrl: string,
   userId: string

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { getAvatarMeta, getDuckMeta, SHOP_ITEMS } from '../constants/catalog';
+import { SHOP_ITEMS } from '../constants/catalog';
 import { useGameStore } from '../store/useGameStore';
 import type { ShopCategory } from '../types/game';
 import { playSound } from '../utils/audio';
+import { SkinCanvasPreview } from './SkinCanvasPreview';
 
 const TABS: Array<{ id: ShopCategory; label: string; emoji: string }> = [
   { id: 'bakery', label: '烘焙屋', emoji: '🥐' },
@@ -19,8 +20,7 @@ export function ShopModal() {
 
   const [buyingId, setBuyingId] = useState<string | null>(null);
 
-  const avatar = getAvatarMeta(user.avatar_id);
-  const duck = getDuckMeta(user.duck_id);
+
   const items = SHOP_ITEMS.filter((i) => i.category === shopTab);
 
   const handleBuy = async (itemId: string) => {
@@ -88,8 +88,8 @@ export function ShopModal() {
           {/* Left Character + Duck Status Preview */}
           <div className="sm:col-span-2 bg-gradient-to-b from-orange-50 to-amber-50 rounded-2xl border-2 border-amber-200 p-4 flex flex-col justify-between">
             <div className="flex items-end justify-center gap-2 h-40">
-              <img src={avatar.asset} alt={avatar.label} className="h-36 object-contain drop-shadow" />
-              <img src={duck.asset} alt={duck.label} className="h-24 object-contain drop-shadow" />
+              <SkinCanvasPreview pool="avatar" skinId={user.avatar_id} width={118} height={138} className="drop-shadow" />
+              <SkinCanvasPreview pool="duck" skinId={user.duck_id} width={88} height={92} className="drop-shadow" />
             </div>
 
             <div className="space-y-2.5 mt-3 bg-white/95 rounded-2xl p-3 border border-amber-200 shadow-sm">

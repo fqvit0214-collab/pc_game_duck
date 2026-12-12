@@ -1,0 +1,236 @@
+{
+  "project": "Duck Town 3D (鸭鸭小镇 3D)",
+  "version": "2.0.0-astra63",
+  "units": {
+    "system": "metric",
+    "upAxis": "+Y",
+    "forwardAxis": "+Z",
+    "groundY": 0.0
+  },
+  "world": {
+    "sizeMeters": 120,
+    "zones": [
+      { "id": "plaza", "name": "中央喷泉广场", "x": 0, "z": 0, "radius": 16 },
+      { "id": "bakery", "name": "烘焙屋", "x": -24, "z": -18, "entrance": [-24, -11] },
+      { "id": "toyshop", "name": "玩具屋", "x": 0, "z": -28, "entrance": [0, -21] },
+      { "id": "duckshop", "name": "鸭鸭工坊", "x": 24, "z": -18, "entrance": [24, -11] },
+      { "id": "pond", "name": "荷花鸭鸭池", "x": -28, "z": 22, "radius": 14 },
+      { "id": "arcade", "name": "欢乐游乐场", "x": 28, "z": 22, "entrance": [22, 22] }
+    ]
+  },
+  "ducks": [
+    {
+      "id": "duck_01_snow",
+      "name": "经典纯白",
+      "targetHeight": 0.52,
+      "bodyColor": "#FFFFFF",
+      "bellyColor": "#FFF8EE",
+      "beakColor": "#FF9F43",
+      "accessory": "yellow_scarf",
+      "accessoryColor": "#FFD93D"
+    },
+    {
+      "id": "duck_02_butter",
+      "name": "奶油黄",
+      "targetHeight": 0.52,
+      "bodyColor": "#FFE999",
+      "bellyColor": "#FFF6D6",
+      "beakColor": "#FF9234",
+      "accessory": "cheek_blush",
+      "accessoryColor": "#FF9AA2"
+    },
+    {
+      "id": "duck_03_caramel",
+      "name": "焦糖奶茶",
+      "targetHeight": 0.52,
+      "bodyColor": "#D6A276",
+      "bellyColor": "#F3DEC8",
+      "beakColor": "#E67E22",
+      "accessory": "red_bowtie",
+      "accessoryColor": "#E74C3C"
+    },
+    {
+      "id": "duck_04_sakura",
+      "name": "樱花粉",
+      "targetHeight": 0.52,
+      "bodyColor": "#FFC2D4",
+      "bellyColor": "#FFE6EE",
+      "beakColor": "#FF9F68",
+      "accessory": "sakura_flower",
+      "accessoryColor": "#FF6B9E"
+    },
+    {
+      "id": "duck_05_sailor",
+      "name": "晴空水手",
+      "targetHeight": 0.52,
+      "bodyColor": "#F7FBFF",
+      "bellyColor": "#E3F2FD",
+      "beakColor": "#FF9F43",
+      "accessory": "sailor_hat",
+      "accessoryColor": "#2D7FF9"
+    },
+    {
+      "id": "duck_06_matcha",
+      "name": "抹茶薄荷",
+      "targetHeight": 0.52,
+      "bodyColor": "#B8E6B8",
+      "bellyColor": "#E6F9E6",
+      "beakColor": "#FFA94D",
+      "accessory": "sprout_leaf",
+      "accessoryColor": "#2ECC71"
+    },
+    {
+      "id": "duck_07_panda",
+      "name": "熊猫黑白",
+      "targetHeight": 0.52,
+      "bodyColor": "#FFFFFF",
+      "bellyColor": "#F0F0F0",
+      "beakColor": "#FF9F43",
+      "accessory": "panda_ears",
+      "accessoryColor": "#2C2C2C"
+    },
+    {
+      "id": "duck_08_bee",
+      "name": "蜜蜂条纹",
+      "targetHeight": 0.52,
+      "bodyColor": "#FFD43B",
+      "bellyColor": "#FFF3BF",
+      "beakColor": "#FF922B",
+      "accessory": "bee_stripes_antennae",
+      "accessoryColor": "#3B2F2F"
+    },
+    {
+      "id": "duck_09_starry",
+      "name": "星空紫",
+      "targetHeight": 0.52,
+      "bodyColor": "#9B7EDE",
+      "bellyColor": "#D6C6F7",
+      "beakColor": "#FFB347",
+      "accessory": "glowing_stars",
+      "accessoryColor": "#FFF066"
+    },
+    {
+      "id": "duck_10_crown",
+      "name": "金冠鸭",
+      "targetHeight": 0.52,
+      "bodyColor": "#FFFDF5",
+      "bellyColor": "#FFF3D1",
+      "beakColor": "#FF9F43",
+      "accessory": "gold_crown",
+      "accessoryColor": "#F7B731"
+    }
+  ],
+  "avatars": [
+    {
+      "id": "avatar_01_overalls",
+      "name": "背带裤小乐",
+      "targetHeight": 1.35,
+      "skinColor": "#FFE0C2",
+      "hairColor": "#4A3222",
+      "shirtColor": "#FFFFFF",
+      "outfitColor": "#4B8DF8",
+      "hatType": "none",
+      "hatColor": "#4B8DF8"
+    },
+    {
+      "id": "avatar_02_strawhat",
+      "name": "草帽小芽",
+      "targetHeight": 1.35,
+      "skinColor": "#FFE0C2",
+      "hairColor": "#6B4423",
+      "shirtColor": "#FFF2B2",
+      "outfitColor": "#7BC96F",
+      "hatType": "straw_hat",
+      "hatColor": "#F4D06F"
+    },
+    {
+      "id": "avatar_03_sunny",
+      "name": "阳光运动仔",
+      "targetHeight": 1.35,
+      "skinColor": "#FFD7B5",
+      "hairColor": "#2D2424",
+      "shirtColor": "#FF8C42",
+      "outfitColor": "#3B5998",
+      "hatType": "cap",
+      "hatColor": "#FF5E5B"
+    },
+    {
+      "id": "avatar_04_strawberry",
+      "name": "草莓连衣裙",
+      "targetHeight": 1.35,
+      "skinColor": "#FFE5CC",
+      "hairColor": "#5C3A21",
+      "shirtColor": "#FF7597",
+      "outfitColor": "#FF9EB5",
+      "hatType": "bow",
+      "hatColor": "#FF477E"
+    },
+    {
+      "id": "avatar_05_beret",
+      "name": "贝雷帽小画家",
+      "targetHeight": 1.35,
+      "skinColor": "#FFE0C2",
+      "hairColor": "#3D2B1F",
+      "shirtColor": "#F8F1E5",
+      "outfitColor": "#9C6ADE",
+      "hatType": "beret",
+      "hatColor": "#D94862"
+    },
+    {
+      "id": "avatar_06_sailor",
+      "name": "水手服小航海",
+      "targetHeight": 1.35,
+      "skinColor": "#FFE0C2",
+      "hairColor": "#2F3542",
+      "shirtColor": "#FFFFFF",
+      "outfitColor": "#2E86DE",
+      "hatType": "sailor_cap",
+      "hatColor": "#1E3799"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "building_bakery",
+      "name": "烘焙屋",
+      "targetHeight": 6.0,
+      "wallColor": "#FFF3DC",
+      "roofColor": "#F28B66",
+      "accentColor": "#D97742",
+      "signIcon": "croissant"
+    },
+    {
+      "id": "building_toyshop",
+      "name": "玩具屋",
+      "targetHeight": 6.2,
+      "wallColor": "#E8F6FF",
+      "roofColor": "#5DA9E9",
+      "accentColor": "#FFD166",
+      "signIcon": "star"
+    },
+    {
+      "id": "building_duckshop",
+      "name": "鸭鸭工坊",
+      "targetHeight": 6.0,
+      "wallColor": "#FFF9DB",
+      "roofColor": "#F7B731",
+      "accentColor": "#FF9F43",
+      "signIcon": "duck"
+    },
+    {
+      "id": "building_arcade",
+      "name": "欢乐游乐场",
+      "targetHeight": 6.8,
+      "wallColor": "#F3E8FF",
+      "roofColor": "#9B7EDE",
+      "accentColor": "#FF6B9E",
+      "signIcon": "gamepad"
+    }
+  ],
+  "emotes": [
+    { "id": "wave", "label": "打招呼", "emoji": "👋", "durationMs": 2600 },
+    { "id": "quack", "label": "嘎嘎叫", "emoji": "🦆", "durationMs": 2400 },
+    { "id": "heart", "label": "比心贴贴", "emoji": "❤️", "durationMs": 2800 },
+    { "id": "game", "label": "一起玩游戏", "emoji": "🎮", "durationMs": 2800 },
+    { "id": "shop", "label": "逛商业街", "emoji": "🧁", "durationMs": 2600 }
+  ]
+}

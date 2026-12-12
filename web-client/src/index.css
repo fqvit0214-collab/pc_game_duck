@@ -169,7 +169,7 @@ canvas {
 }
 
 .emote-btn.emote-cooling {
-  animation: emoteCooldownHalo 1.5s linear forwards;
+  animation: emoteCooldownHalo 2.5s linear forwards;
   filter: saturate(0.88);
 }
 
@@ -198,4 +198,21 @@ canvas {
 .emote-icon-happy {
   transform-origin: 50% 60%;
   animation: playfulFloat 2.6s ease-in-out infinite;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes emoteCooldownRing {
+  0% { stroke-dashoffset: 0; opacity: 0.95; }
+  100% { stroke-dashoffset: 119.38; opacity: 0.25; }
+}
+
+.emote-cooldown-ring {
+  animation: emoteCooldownRing 2.5s linear forwards;
 }

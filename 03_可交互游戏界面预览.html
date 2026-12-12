@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>柯尔鸭温馨小镇 v2.0 — 200款皮肤扭蛋 · 表情动作 · 携宠回家装修</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0; padding: 0; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: #1e293b; color: #334155;
+    }
+    #gameCanvas { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+    .hidden { display: none !important; }
+    .glass {
+      background: rgba(255, 252, 245, 0.94);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 2px solid rgba(255, 224, 178, 0.9);
+      box-shadow: 0 10px 28px rgba(84, 56, 28, 0.16);
+    }
+    .btn {
+      border: none; cursor: pointer; font-weight: 700;
+      transition: transform 0.14s ease, filter 0.14s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.03); }
+    .btn:active { transform: translateY(1px) scale(0.98); }
+    .hud-top {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      pointer-events: none;
+    }
+    .hud-top > * { pointer-events: auto; }
+    .hud-card { border-radius: 18px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; }
+    .hud-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill-btn { border-radius: 16px; padding: 9px 14px; font-size: 13px; }
+    .pill-gacha { background: linear-gradient(90deg, #ec4899, #8b5cf6); color: #fff; box-shadow: 0 6px 16px rgba(236,72,153,0.32); }
+    .pill-deco { background: #f59e0b; color: #fff; box-shadow: 0 6px 16px rgba(245,158,11,0.3); }
+    .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #d1fae5; color: #047857; }
+    .coin-box { display: flex; align-items: center; gap: 6px; background: #fef3c7; border: 1.5px solid #fcd34d; border-radius: 12px; padding: 4px 10px; font-weight: 800; color: #92400e; font-size: 14px; }
+    .mini-add { background: #f59e0b; color: #fff; border: none; border-radius: 6px; padding: 2px 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .toast {
+      position: fixed; top: 78px; left: 50%; transform: translateX(-50%) translateY(-8px);
+      z-index: 60; opacity: 0; pointer-events: none; transition: all 0.25s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast-inner { background: rgba(15, 23, 42, 0.92); color: #fff; font-size: 13px; font-weight: 600; padding: 8px 18px; border-radius: 999px; box-shadow: 0 8px 20px rgba(0,0,0,0.25); }
+    .emote-dock {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 20;
+      border-radius: 18px; padding: 10px 14px; max-width: 96vw;
+    }
+    .emote-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .etab { border: none; cursor: pointer; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 10px; background: #fef3c7; color: #92400e; }
+    .etab.active { background: #f59e0b; color: #fff; }
+    .emote-btns { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .ebtn { flex-shrink: 0; background: #fff; border: 1.5px solid #fde68a; border-radius: 12px; padding: 6px 11px; font-size: 12px; color: #334155; }
+    .drawer {
+      position: fixed; top: 76px; right: 12px; bottom: 96px; width: 316px; z-index: 30;
+      border-radius: 20px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .panel-box { background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 14px; padding: 8px 10px; font-size: 12px; }
+    .panel-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 6px; }
+    .panel-row:last-child { margin-bottom: 0; }
+    .chip { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 3px 7px; font-size: 11px; font-weight: 700; cursor: pointer; color: #334155; }
+    .chip.active { background: #f59e0b; color: #fff; border-color: #f59e0b; }
+    .sel-box { background: #eef2ff; border: 1.5px solid #c7d2fe; border-radius: 14px; padding: 8px 10px; font-size: 12px; }
+    .sel-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 6px; }
+    .furn-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+    .furn-row { background: #fff; border: 1.5px solid #fde68a; border-radius: 12px; padding: 6px 8px; display: flex; align-items: center; gap: 8px; }
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 40; background: rgba(15,23,42,0.62); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-card { width: 100%; max-width: 960px; max-height: 88vh; border-radius: 24px; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-hdr { padding: 16px 22px; color: #fff; display: flex; align-items: center; justify-content: space-between; }
+    .modal-close { width: 34px; height: 34px; border-radius: 50%; border: none; background: rgba(255,255,255,0.22); color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; }
+    .modal-body { padding: 16px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .skin-card { border-radius: 16px; border: 2px solid #cbd5e1; padding: 10px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+    .rarity-N { background: #f8fafc; border-color: #cbd5e1; color: #475569; }
+    .rarity-R { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
+    .rarity-SR { background: #f3e8ff; border-color: #a855f7; color: #7e22ce; }
+    .rarity-SSR { background: #fef3c7; border-color: #f59e0b; color: #b45309; box-shadow: 0 0 14px rgba(245,158,11,0.35); }
+    .rarity-UR { background: linear-gradient(135deg, #fdf2f8, #ede9fe, #ecfeff); border-color: #ec4899; color: #be185d; box-shadow: 0 0 18px rgba(236,72,153,0.42); }
+    .locked { background: #f1f5f9 !important; border-color: #cbd5e1 !important; opacity: 0.72; box-shadow: none !important; }
+    select, input { border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 6px 10px; font-size: 12px; font-weight: 600; background: #fff; color: #334155; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud-top">
+    <div class="glass hud-card">
+      <canvas id="hudAvatarCanvas" width="44" height="44" style="border-radius:12px;background:#fffbeb;border:1.5px solid #fde68a"></canvas>
+      <div style="line-height:1.3">
+        <div style="display:flex;align-items:center;gap:6px">
+          <strong id="hudPlayerName" style="font-size:14px;color:#1e293b">小满</strong>
+          <span id="hudSceneBadge" class="badge">🌳 阳光小镇</span>
+        </div>
+        <div style="font-size:12px;color:#64748b;margin-top:2px">
+          🦆 <b id="hudDuckName" style="color:#b45309">经典奶白鸭</b> · 💖 亲密 <b id="hudBond" style="color:#e11d48">12</b>
+        </div>
+      </div>
+      <div class="coin-box">
+        <span>🪙</span><span id="hudCoins">1200</span>
+        <button class="mini-add" onclick="addDemoCoins()" title="领取试玩金币">+500</button>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="btnSwitchScene" onclick="toggleScene()" class="btn glass pill-btn" style="color:#c2410c">
+        <span>🏡</span><span id="btnSwitchSceneLabel">携宠回家</span>
+      </button>
+      <button id="btnDecorateMode" onclick="toggleDecorateMode()" class="btn pill-btn pill-deco hidden">
+        <span>🛠️</span><span id="btnDecorateLabel">装修模式</span>
+      </button>
+      <button onclick="openGachaModal()" class="btn pill-btn pill-gacha">
+        <span>🎰</span><span>扭蛋抽皮肤</span>
+      </button>
+      <button onclick="openWardrobeModal()" class="btn glass pill-btn" style="color:#4338ca">
+        <span>👗</span><span>皮肤图鉴 <span id="hudCollectionCount" style="background:#e0e7ff;padding:2px 6px;border-radius:999px;font-size:11px">2/200</span></span>
+      </button>
+      <button onclick="openMinigame()" class="btn glass pill-btn" style="color:#047857">
+        <span>🎮</span><span>接金币</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="toastBox" class="toast"><div id="toastText" class="toast-inner"></div></div>
+
+  <div id="emoteDock" class="glass emote-dock">
+    <div class="emote-tabs">
+      <button onclick="setEmoteTab('combos')" id="etab-combos" class="etab active">🌟 双人联动</button>
+      <button onclick="setEmoteTab('humanExpr')" id="etab-humanExpr" class="etab">😊 人物表情(8)</button>
+      <button onclick="setEmoteTab('humanAct')" id="etab-humanAct" class="etab">💃 人物动作(7)</button>
+      <button onclick="setEmoteTab('duckExpr')" id="etab-duckExpr" class="etab">🦆 鸭鸭表情(8)</button>
+      <button onclick="setEmoteTab('duckAct')" id="etab-duckAct" class="etab">🪽 鸭鸭动作(7)</button>
+    </div>
+    <div id="emoteButtons" class="emote-btns"></div>
+  </div>
+
+  <div id="decorateDrawer" class="glass drawer hidden">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <strong style="font-size:14px;color:#78350f">🏡 温馨小家自由装修</strong>
+      <button onclick="resetHomeLayout()" class="chip" style="background:#ffe4e6;color:#be123c;border-color:#fda4af">重置布局</button>
+    </div>
+    <div class="panel-box">
+      <div class="panel-row"><b>光照</b><div>
+        <button onclick="setHomeLighting('day')" class="chip">☀️白天</button>
+        <button onclick="setHomeLighting('sunset')" class="chip">🌇黄昏</button>
+        <button onclick="setHomeLighting('night')" class="chip">🌙夜景</button>
+      </div></div>
+      <div class="panel-row"><b>墙纸</b><div>
+        <button onclick="setHomeWall('cream')" class="chip">奶油</button>
+        <button onclick="setHomeWall('mint')" class="chip">薄荷</button>
+        <button onclick="setHomeWall('sakura')" class="chip">樱花</button>
+        <button onclick="setHomeWall('wood')" class="chip">原木</button>
+      </div></div>
+      <div class="panel-row"><b>地板</b><div>
+        <button onclick="setHomeFloor('honey')" class="chip">蜂蜜木</button>
+        <button onclick="setHomeFloor('checker')" class="chip">棋盘格</button>
+        <button onclick="setHomeFloor('carpet')" class="chip">羊绒毯</button>
+        <button onclick="setHomeFloor('tile')" class="chip">复古砖</button>
+      </div></div>
+    </div>
+    <div id="selectedFurnControls" class="sel-box hidden">
+      <div style="display:flex;justify-content:space-between">
+        <span>已选中: <b id="selFurnName">-</b></span>
+        <span style="color:#6366f1;font-size:11px">拖动直接改位置</span>
+      </div>
+      <div class="sel-grid">
+        <button onclick="flipSelectedFurn()" class="chip">↔️翻转</button>
+        <button onclick="scaleSelectedFurn(0.1)" class="chip">➕大</button>
+        <button onclick="scaleSelectedFurn(-0.1)" class="chip">➖小</button>
+        <button onclick="bringFrontSelectedFurn()" class="chip">⬆️顶</button>
+        <button onclick="removeSelectedFurn()" class="chip" style="background:#ffe4e6;color:#be123c">📦收</button>
+      </div>
+    </div>
+    <div id="furnCatTabs" style="display:flex;gap:5px;overflow-x:auto;padding-bottom:2px"></div>
+    <div id="furnCatalogList" class="furn-list"></div>
+  </div>
+
+  <div id="gachaModal" class="modal-bg hidden">
+    <div class="glass modal-card">
+      <div class="modal-hdr" style="background:linear-gradient(90deg,#ec4899,#8b5cf6,#6366f1)">
+        <div>
+          <div style="font-size:18px;font-weight:800">🎰 梦幻皮肤扭蛋机 · 200款包罗万象</div>
+          <div style="font-size:12px;opacity:0.92;margin-top:2px">单抽 50 金币 · 十连 450 金币（必出 SR+）· 每 30 抽必出 SSR/UR · 重复返还金币</div>
+        </div>
+        <button class="modal-close" onclick="closeGachaModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+          <div style="display:flex;gap:8px">
+            <button onclick="setGachaPool('duck')" id="gpool-duck" class="btn pill-btn" style="background:#f59e0b;color:#fff">🦆 柯尔鸭池 (100款)</button>
+            <button onclick="setGachaPool('avatar')" id="gpool-avatar" class="btn pill-btn" style="background:#fff;border:1.5px solid #cbd5e1;color:#334155">🧑 人物造型池 (100款)</button>
+          </div>
+          <div style="display:flex;gap:8px;font-size:12px;font-weight:700">
+            <span class="chip" style="background:#fef3c7;color:#92400e">🪙 余额: <b id="gachaCoins">1200</b></span>
+            <span class="chip" style="background:#f3e8ff;color:#6b21a8">✨ 保底: <b id="gachaPity">0</b>/30</span>
+            <span class="chip" style="background:#d1fae5;color:#065f46">📦 已收集: <b id="gachaPoolOwned">1</b>/100</span>
+          </div>
+        </div>
+        <div style="background:linear-gradient(135deg,#fffbeb,#fdf2f8,#eef2ff);border:1.5px solid #fbcfe8;border-radius:18px;padding:14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
+          <div style="font-size:12px;line-height:1.7">
+            <div><b>十大主题：</b>甜点奶茶 · 萌宠动物 · 职业学院 · 古风国潮 · 奇幻童话 · 赛博科幻 · 四季自然 · 美食搞怪 · 艺术名画 · 传说限定</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
+              <span class="chip rarity-N">N 45% (返15)</span>
+              <span class="chip rarity-R">R 30% (返25)</span>
+              <span class="chip rarity-SR">SR 16% (返45)</span>
+              <span class="chip rarity-SSR">SSR 7% (返80)</span>
+              <span class="chip rarity-UR">UR 2% (返150)</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px">
+            <button onclick="doGacha(1)" class="btn pill-btn" style="background:#f59e0b;color:#fff;padding:12px 18px;font-size:14px">✨ 单抽 · 50🪙</button>
+            <button onclick="doGacha(10)" class="btn pill-btn pill-gacha" style="padding:12px 22px;font-size:14px">🌟 十连抽 · 450🪙</button>
+          </div>
+        </div>
+        <div id="gachaResultArea" style="min-height:230px;background:#fff;border:1.5px solid #e2e8f0;border-radius:18px;padding:14px">
+          <div style="text-align:center;color:#94a3b8;padding:60px 0;font-size:14px">点击上方「单抽」或「十连抽」消耗金币抽取皮肤，抽到的皮肤可一键穿戴！</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="wardrobeModal" class="modal-bg hidden">
+    <div class="glass modal-card" style="height:86vh">
+      <div class="modal-hdr" style="background:linear-gradient(90deg,#6366f1,#0ea5e9)">
+        <div>
+          <div style="font-size:18px;font-weight:800">👗 200款皮肤图鉴与衣橱</div>
+          <div style="font-size:12px;opacity:0.92;margin-top:2px">100款柯尔鸭皮肤 + 100款人物造型皮肤 · 自由筛选换装并携宠回家</div>
+        </div>
+        <button class="modal-close" onclick="closeWardrobeModal()">✕</button>
+      </div>
+      <div style="padding:12px 18px;border-bottom:1.5px solid #e2e8f0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;background:#fff">
+        <div style="display:flex;gap:8px">
+          <button onclick="setWardrobeTab('duck')" id="wtab-duck" class="btn pill-btn" style="background:#6366f1;color:#fff">🦆 柯尔鸭 (100)</button>
+          <button onclick="setWardrobeTab('avatar')" id="wtab-avatar" class="btn pill-btn" style="background:#fff;border:1.5px solid #cbd5e1;color:#334155">🧑 人物造型 (100)</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <select id="wardrobeThemeFilter" onchange="renderWardrobeGrid()"></select>
+          <select id="wardrobeRarityFilter" onchange="renderWardrobeGrid()">
+            <option value="ALL">全部稀有度</option><option value="UR">UR 传说</option><option value="SSR">SSR 史诗</option>
+            <option value="SR">SR 稀有</option><option value="R">R 精良</option><option value="N">N 经典</option>
+          </select>
+          <select id="wardrobeOwnedFilter" onchange="renderWardrobeGrid()">
+            <option value="ALL">全部状态</option><option value="OWNED">仅看已拥有</option><option value="LOCKED">仅看未解锁</option>
+          </select>
+          <input id="wardrobeSearch" oninput="renderWardrobeGrid()" placeholder="搜索皮肤名称..." style="width:130px" />
+        </div>
+      </div>
+      <div id="wardrobeGrid" class="modal-body grid-cards" style="display:grid;align-content:start"></div>
+    </div>
+  </div>
+
+  <div id="minigameModal" class="modal-bg hidden">
+    <div class="glass modal-card" style="max-width:560px">
+      <div class="modal-hdr" style="background:linear-gradient(90deg,#10b981,#14b8a6)">
+        <div style="font-size:15px;font-weight:800">🎮 鸭鸭接金币大作战（左右移动接金币，抽皮肤更快！）</div>
+        <button class="modal-close" onclick="closeMinigame()">✕</button>
+      </div>
+      <div class="modal-body" style="align-items:center">
+        <div style="width:100%;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700">
+          <span>⏱️ 剩余: <b id="mgTime" style="color:#e11d48">25</b>s</span>
+          <span>🪙 本局获得: <b id="mgScore" style="color:#d97706">0</b></span>
+          <button onclick="startMinigame()" class="btn" style="background:#10b981;color:#fff;padding:6px 12px;border-radius:10px;font-size:12px">重新开始</button>
+        </div>
+        <canvas id="mgCanvas" width="520" height="360" style="width:100%;border-radius:16px;border:2px solid #a7f3d0;background:#e0f2fe"></canvas>
+      </div>
+    </div>
+  </div>
+  <script>
+    const CATALOG = {"version": "2.0.0", "duck_skins_count": 100, "avatar_skins_count": 100, "furniture_count": 24, "gacha_config": {"single_cost": 50, "ten_cost": 450, "pity_ssr_pulls": 30, "rates": {"N": 0.45, "R": 0.3, "SR": 0.16, "SSR": 0.07, "UR": 0.02}, "duplicate_refund": {"N": 15, "R": 25, "SR": 45, "SSR": 80, "UR": 150}}, "expressions": {"human": [{"id": "happy", "label": "开心", "icon": "😊"}, {"id": "wink", "label": "眨眼", "icon": "😉"}, {"id": "love", "label": "爱心", "icon": "😍"}, {"id": "starry", "label": "星眼", "icon": "🤩"}, {"id": "shy", "label": "害羞", "icon": "😳"}, {"id": "sleepy", "label": "困倦", "icon": "😪"}, {"id": "surprised", "label": "惊喜", "icon": "😮"}, {"id": "cool", "label": "酷飒", "icon": "😎"}], "duck": [{"id": "happy", "label": "眯眼笑", "icon": "🥰"}, {"id": "love", "label": "贴贴", "icon": "💕"}, {"id": "starry", "label": "星星眼", "icon": "✨"}, {"id": "quack", "label": "嘎嘎叫", "icon": "📢"}, {"id": "shy", "label": "害羞", "icon": "🥺"}, {"id": "sleepy", "label": "瞌睡", "icon": "💤"}, {"id": "surprised", "label": "惊呆", "icon": "❗"}, {"id": "cool", "label": "墨镜鸭", "icon": "🕶️"}]}, "actions": {"human": [{"id": "idle", "label": "待机", "icon": "🧍"}, {"id": "wave", "label": "挥手", "icon": "👋"}, {"id": "jump", "label": "跳跃", "icon": "⬆️"}, {"id": "dance", "label": "跳舞", "icon": "💃"}, {"id": "pet", "label": "摸鸭鸭", "icon": "🤲"}, {"id": "sit", "label": "坐下", "icon": "🪑"}, {"id": "sleep", "label": "打盹", "icon": "🛌"}], "duck": [{"id": "idle", "label": "待机", "icon": "🦆"}, {"id": "flap", "label": "扑腾翅膀", "icon": "🪽"}, {"id": "hop", "label": "弹跳", "icon": "⏫"}, {"id": "spin", "label": "转圈圈", "icon": "🌀"}, {"id": "nuzzle", "label": "蹭蹭", "icon": "💞"}, {"id": "dance", "label": "鸭鸭舞", "icon": "🎵"}, {"id": "nap", "label": "蜷缩睡", "icon": "😴"}], "combos": [{"id": "combo_dance", "label": "双人共舞", "icon": "🎶"}, {"id": "combo_pet", "label": "贴贴摸鸭", "icon": "💖"}, {"id": "combo_nap", "label": "一起打盹", "icon": "🌙"}, {"id": "combo_cheer", "label": "欢呼跳跃", "icon": "🎉"}]}, "duck_skins": [{"id": "duck_001", "index": 1, "name": "经典奶白鸭", "theme": "甜点奶茶", "rarity": "N", "body": "#FFFDF7", "accent": "#FFE6B3", "beak": "#FF9F43", "hat": "none", "pattern": "solid", "aura": "none"}, {"id": "duck_002", "index": 2, "name": "焦糖布丁鸭", "theme": "甜点奶茶", "rarity": "N", "body": "#FFE8B8", "accent": "#D98A3C", "beak": "#E67E22", "hat": "leaf", "pattern": "gradient", "aura": "none"}, {"id": "duck_003", "index": 3, "name": "草莓大福鸭", "theme": "甜点奶茶", "rarity": "R", "body": "#FFDCE6", "accent": "#FF7BA9", "beak": "#FF8A65", "hat": "strawberry", "pattern": "spots", "aura": "sparkles"}, {"id": "duck_004", "index": 4, "name": "抹茶巴菲鸭", "theme": "甜点奶茶", "rarity": "R", "body": "#D4F0C7", "accent": "#5E9E52", "beak": "#F4A261", "hat": "cream", "pattern": "gradient", "aura": "none"}, {"id": "duck_005", "index": 5, "name": "珍珠奶茶鸭", "theme": "甜点奶茶", "rarity": "R", "body": "#EED6B5", "accent": "#8D5B3E", "beak": "#E59866", "hat": "straw", "pattern": "boba", "aura": "none"}, {"id": "duck_006", "index": 6, "name": "提拉米苏鸭", "theme": "甜点奶茶", "rarity": "SR", "body": "#D8B394", "accent": "#5C3A21", "beak": "#D4845A", "hat": "beret", "pattern": "stripes", "aura": "sparkles"}, {"id": "duck_007", "index": 7, "name": "蓝莓马卡龙鸭", "theme": "甜点奶茶", "rarity": "SR", "body": "#D6DCFF", "accent": "#6B7BFF", "beak": "#FF9E80", "hat": "ribbon", "pattern": "gradient", "aura": "floating_stars"}, {"id": "duck_008", "index": 8, "name": "芒果千层鸭", "theme": "甜点奶茶", "rarity": "SR", "body": "#FFF099", "accent": "#F5A623", "beak": "#FF7F50", "hat": "flower", "pattern": "stripes", "aura": "sparkles"}, {"id": "duck_009", "index": 9, "name": "黑巧熔岩鸭", "theme": "甜点奶茶", "rarity": "SSR", "body": "#4E342E", "accent": "#D4AF37", "beak": "#FF8F00", "hat": "crown", "pattern": "gold_trim", "aura": "aura"}, {"id": "duck_010", "index": 10, "name": "樱花羊羹鸭", "theme": "甜点奶茶", "rarity": "UR", "body": "#FFE4EE", "accent": "#FF5C93", "beak": "#FFB74D", "hat": "flower_crown", "pattern": "floral", "aura": "petal_aura"}, {"id": "duck_011", "index": 11, "name": "软萌小熊鸭", "theme": "萌宠动物", "rarity": "N", "body": "#E6C29F", "accent": "#A67449", "beak": "#E08E45", "hat": "bear_ears", "pattern": "solid", "aura": "none"}, {"id": "duck_012", "index": 12, "name": "柴犬豆豆鸭", "theme": "萌宠动物", "rarity": "N", "body": "#F3C78A", "accent": "#FFF7E6", "beak": "#D97736", "hat": "dog_ears", "pattern": "gradient", "aura": "none"}, {"id": "duck_013", "index": 13, "name": "三花奶猫鸭", "theme": "萌宠动物", "rarity": "R", "body": "#FFF8EE", "accent": "#E59866", "beak": "#FF9F43", "hat": "cat_ears", "pattern": "spots", "aura": "none"}, {"id": "duck_014", "index": 14, "name": "国宝熊猫鸭", "theme": "萌宠动物", "rarity": "R", "body": "#FFFFFF", "accent": "#2B2D42", "beak": "#F4A261", "hat": "panda_ears", "pattern": "panda", "aura": "none"}, {"id": "duck_015", "index": 15, "name": "垂耳兔兔鸭", "theme": "萌宠动物", "rarity": "R", "body": "#FFF2F6", "accent": "#FFB3C6", "beak": "#FF9A76", "hat": "bunny_ears", "pattern": "solid", "aura": "sparkles"}, {"id": "duck_016", "index": 16, "name": "小狐狸阿离", "theme": "萌宠动物", "rarity": "SR", "body": "#FFAD76", "accent": "#FFF3E0", "beak": "#E65100", "hat": "fox_ears", "pattern": "gradient", "aura": "floating_stars"}, {"id": "duck_017", "index": 17, "name": "企鹅团团鸭", "theme": "萌宠动物", "rarity": "SR", "body": "#DCE8F7", "accent": "#2C3E50", "beak": "#FF9800", "hat": "beanie", "pattern": "gradient", "aura": "none"}, {"id": "duck_018", "index": 18, "name": "绵羊云朵鸭", "theme": "萌宠动物", "rarity": "SR", "body": "#F7F9FC", "accent": "#D8E2DC", "beak": "#F4A261", "hat": "cloud_puff", "pattern": "spots", "aura": "sparkles"}, {"id": "duck_019", "index": 19, "name": "考拉抱树鸭", "theme": "萌宠动物", "rarity": "SSR", "body": "#CFD8DC", "accent": "#78909C", "beak": "#FFB74D", "hat": "koala_ears", "pattern": "solid", "aura": "aura"}, {"id": "duck_020", "index": 20, "name": "雪貂白团鸭", "theme": "萌宠动物", "rarity": "UR", "body": "#F8FAFF", "accent": "#A5B4FC", "beak": "#FDBA74", "hat": "crown", "pattern": "sparkle", "aura": "rainbow_trail"}, {"id": "duck_021", "index": 21, "name": "蓝帽厨师鸭", "theme": "职业学院", "rarity": "N", "body": "#FFFDF7", "accent": "#60A5FA", "beak": "#FF9F43", "hat": "chef_hat", "pattern": "solid", "aura": "none"}, {"id": "duck_022", "index": 22, "name": "听诊医生鸭", "theme": "职业学院", "rarity": "N", "body": "#F8FAFC", "accent": "#38BDF8", "beak": "#FB923C", "hat": "nurse_cap", "pattern": "solid", "aura": "none"}, {"id": "duck_023", "index": 23, "name": "英伦侦探鸭", "theme": "职业学院", "rarity": "R", "body": "#E7D3B7", "accent": "#8B5E3C", "beak": "#E07A5F", "hat": "detective_hat", "pattern": "checker", "aura": "none"}, {"id": "duck_024", "index": 24, "name": "宇航探索鸭", "theme": "职业学院", "rarity": "SR", "body": "#EEF2FF", "accent": "#3B82F6", "beak": "#F59E0B", "hat": "astronaut_helmet", "pattern": "cyber_grid", "aura": "floating_stars"}, {"id": "duck_025", "index": 25, "name": "魔法学徒鸭", "theme": "职业学院", "rarity": "SR", "body": "#E9D5FF", "accent": "#7C3AED", "beak": "#F59E0B", "hat": "witch_hat", "pattern": "sparkle", "aura": "floating_stars"}, {"id": "duck_026", "index": 26, "name": "复古画家鸭", "theme": "职业学院", "rarity": "R", "body": "#FFF7ED", "accent": "#EF4444", "beak": "#F59E0B", "hat": "beret", "pattern": "spots", "aura": "none"}, {"id": "duck_027", "index": 27, "name": "交响指挥鸭", "theme": "职业学院", "rarity": "SR", "body": "#F1F5F9", "accent": "#1E293B", "beak": "#F59E0B", "hat": "top_hat", "pattern": "gold_trim", "aura": "music_aura"}, {"id": "duck_028", "index": 28, "name": "消防英雄鸭", "theme": "职业学院", "rarity": "R", "body": "#FFE4E6", "accent": "#DC2626", "beak": "#F59E0B", "hat": "helmet", "pattern": "stripes", "aura": "none"}, {"id": "duck_029", "index": 29, "name": "机长飞行鸭", "theme": "职业学院", "rarity": "SSR", "body": "#E0F2FE", "accent": "#1D4ED8", "beak": "#F59E0B", "hat": "pilot_cap", "pattern": "gold_trim", "aura": "wings"}, {"id": "duck_030", "index": 30, "name": "博学教授鸭", "theme": "职业学院", "rarity": "UR", "body": "#FEF3C7", "accent": "#78350F", "beak": "#D97706", "hat": "grad_cap", "pattern": "gold_trim", "aura": "aura"}, {"id": "duck_031", "index": 31, "name": "青花瓷韵鸭", "theme": "古风国潮", "rarity": "R", "body": "#F8FAFF", "accent": "#1D4ED8", "beak": "#F59E0B", "hat": "hanfu_hairpin", "pattern": "floral", "aura": "none"}, {"id": "duck_032", "index": 32, "name": "金龙御赐鸭", "theme": "古风国潮", "rarity": "UR", "body": "#FEF08A", "accent": "#DC2626", "beak": "#D97706", "hat": "imperial_crown", "pattern": "gold_trim", "aura": "dragon_aura"}, {"id": "duck_033", "index": 33, "name": "锦鲤呈祥鸭", "theme": "古风国潮", "rarity": "SSR", "body": "#FFF1F2", "accent": "#FB7185", "beak": "#F97316", "hat": "flower", "pattern": "spots", "aura": "petal_aura"}, {"id": "duck_034", "index": 34, "name": "醒狮贺岁鸭", "theme": "古风国潮", "rarity": "SR", "body": "#FEF3C7", "accent": "#DC2626", "beak": "#F59E0B", "hat": "lion_hat", "pattern": "gold_trim", "aura": "sparkles"}, {"id": "duck_035", "index": 35, "name": "竹林侠客鸭", "theme": "古风国潮", "rarity": "R", "body": "#ECFDF5", "accent": "#047857", "beak": "#F59E0B", "hat": "bamboo_hat", "pattern": "solid", "aura": "none"}, {"id": "duck_036", "index": 36, "name": "敦煌飞天鸭", "theme": "古风国潮", "rarity": "SSR", "body": "#FEF3C7", "accent": "#0D9488", "beak": "#EA580C", "hat": "halo", "pattern": "floral", "aura": "ribbon_aura"}, {"id": "duck_037", "index": 37, "name": "京剧花旦鸭", "theme": "古风国潮", "rarity": "SR", "body": "#FFE4E6", "accent": "#BE123C", "beak": "#F59E0B", "hat": "opera_crown", "pattern": "floral", "aura": "sparkles"}, {"id": "duck_038", "index": 38, "name": "水墨丹青鸭", "theme": "古风国潮", "rarity": "R", "body": "#F1F5F9", "accent": "#334155", "beak": "#E67E22", "hat": "bamboo_hat", "pattern": "gradient", "aura": "none"}, {"id": "duck_039", "index": 39, "name": "玉兔嫦娥鸭", "theme": "古风国潮", "rarity": "SR", "body": "#FDF4FF", "accent": "#C084FC", "beak": "#FB923C", "hat": "bunny_ears", "pattern": "sparkle", "aura": "halo_ring"}, {"id": "duck_040", "index": 40, "name": "紫禁宫灯鸭", "theme": "古风国潮", "rarity": "N", "body": "#FFFBEB", "accent": "#B91C1C", "beak": "#F59E0B", "hat": "ribbon", "pattern": "gold_trim", "aura": "lantern"}, {"id": "duck_041", "index": 41, "name": "独角兽星鸭", "theme": "奇幻童话", "rarity": "SSR", "body": "#F5F3FF", "accent": "#F472B6", "beak": "#FBBF24", "hat": "unicorn_horn", "pattern": "gradient", "aura": "rainbow_trail"}, {"id": "duck_042", "index": 42, "name": "水晶人鱼鸭", "theme": "奇幻童话", "rarity": "SR", "body": "#CCFBF1", "accent": "#06B6D4", "beak": "#FB923C", "hat": "shell_crown", "pattern": "sparkle", "aura": "sparkles"}, {"id": "duck_043", "index": 43, "name": "精灵花仙鸭", "theme": "奇幻童话", "rarity": "R", "body": "#DCFCE7", "accent": "#22C55E", "beak": "#F59E0B", "hat": "flower_crown", "pattern": "floral", "aura": "wings"}, {"id": "duck_044", "index": 44, "name": "南瓜马车鸭", "theme": "奇幻童话", "rarity": "N", "body": "#FFEDD5", "accent": "#EA580C", "beak": "#D97706", "hat": "leaf", "pattern": "stripes", "aura": "none"}, {"id": "duck_045", "index": 45, "name": "小红帽鸭", "theme": "奇幻童话", "rarity": "N", "body": "#FFF1F2", "accent": "#E11D48", "beak": "#F59E0B", "hat": "red_hood", "pattern": "solid", "aura": "none"}, {"id": "duck_046", "index": 46, "name": "冰霜女王鸭", "theme": "奇幻童话", "rarity": "SSR", "body": "#E0F2FE", "accent": "#38BDF8", "beak": "#93C5FD", "hat": "ice_crown", "pattern": "sparkle", "aura": "aura"}, {"id": "duck_047", "index": 47, "name": "赤焰幼龙鸭", "theme": "奇幻童话", "rarity": "SR", "body": "#FEE2E2", "accent": "#DC2626", "beak": "#F59E0B", "hat": "horns", "pattern": "gradient", "aura": "wings"}, {"id": "duck_048", "index": 48, "name": "梦幻云鲸鸭", "theme": "奇幻童话", "rarity": "R", "body": "#E0E7FF", "accent": "#6366F1", "beak": "#F59E0B", "hat": "cloud_puff", "pattern": "gradient", "aura": "floating_stars"}, {"id": "duck_049", "index": 49, "name": "彩虹糖果鸭", "theme": "奇幻童话", "rarity": "R", "body": "#FEF9C3", "accent": "#EC4899", "beak": "#F59E0B", "hat": "ribbon", "pattern": "stripes", "aura": "rainbow_trail"}, {"id": "duck_050", "index": 50, "name": "星夜魔女鸭", "theme": "奇幻童话", "rarity": "UR", "body": "#312E81", "accent": "#C084FC", "beak": "#FBBF24", "hat": "witch_hat", "pattern": "galaxy", "aura": "halo_ring"}, {"id": "duck_051", "index": 51, "name": "霓虹机甲鸭", "theme": "赛博科幻", "rarity": "SR", "body": "#1E293B", "accent": "#22D3EE", "beak": "#F43F5E", "hat": "visor", "pattern": "cyber_grid", "aura": "cyber_wings"}, {"id": "duck_052", "index": 52, "name": "全息投影鸭", "theme": "赛博科幻", "rarity": "SSR", "body": "#CFFAFE", "accent": "#A855F7", "beak": "#38BDF8", "hat": "headphones", "pattern": "gradient", "aura": "aura"}, {"id": "duck_053", "index": 53, "name": "像素8Bit鸭", "theme": "赛博科幻", "rarity": "R", "body": "#FEF08A", "accent": "#16A34A", "beak": "#F97316", "hat": "cap", "pattern": "checker", "aura": "none"}, {"id": "duck_054", "index": 54, "name": "量子脉冲鸭", "theme": "赛博科幻", "rarity": "SR", "body": "#0F172A", "accent": "#38BDF8", "beak": "#FACC15", "hat": "antenna", "pattern": "cyber_grid", "aura": "floating_stars"}, {"id": "duck_055", "index": 55, "name": "蒸汽朋克鸭", "theme": "赛博科幻", "rarity": "R", "body": "#D6C0A1", "accent": "#92400E", "beak": "#D97706", "hat": "goggles", "pattern": "gold_trim", "aura": "none"}, {"id": "duck_056", "index": 56, "name": "赛博骇客鸭", "theme": "赛博科幻", "rarity": "N", "body": "#334155", "accent": "#10B981", "beak": "#F59E0B", "hat": "visor", "pattern": "solid", "aura": "none"}, {"id": "duck_057", "index": 57, "name": "引力黑洞鸭", "theme": "赛博科幻", "rarity": "UR", "body": "#090D16", "accent": "#8B5CF6", "beak": "#38BDF8", "hat": "halo", "pattern": "galaxy", "aura": "halo_ring"}, {"id": "duck_058", "index": 58, "name": "钛金高达鸭", "theme": "赛博科幻", "rarity": "SSR", "body": "#E2E8F0", "accent": "#2563EB", "beak": "#EF4444", "hat": "mech_crest", "pattern": "cyber_grid", "aura": "cyber_wings"}, {"id": "duck_059", "index": 59, "name": "极光数据鸭", "theme": "赛博科幻", "rarity": "R", "body": "#DCFCE7", "accent": "#06B6D4", "beak": "#F59E0B", "hat": "headphones", "pattern": "gradient", "aura": "sparkles"}, {"id": "duck_060", "index": 60, "name": "星舰领航鸭", "theme": "赛博科幻", "rarity": "N", "body": "#E0E7FF", "accent": "#4F46E5", "beak": "#F59E0B", "hat": "pilot_cap", "pattern": "stripes", "aura": "none"}, {"id": "duck_061", "index": 61, "name": "樱吹雪鸭", "theme": "四季自然", "rarity": "R", "body": "#FFE4EC", "accent": "#FB7185", "beak": "#FDBA74", "hat": "flower", "pattern": "floral", "aura": "petal_aura"}, {"id": "duck_062", "index": 62, "name": "盛夏向日葵鸭", "theme": "四季自然", "rarity": "N", "body": "#FEF08A", "accent": "#CA8A04", "beak": "#EA580C", "hat": "sunflower", "pattern": "solid", "aura": "none"}, {"id": "duck_063", "index": 63, "name": "金秋枫叶鸭", "theme": "四季自然", "rarity": "N", "body": "#FED7AA", "accent": "#C2410C", "beak": "#EA580C", "hat": "leaf", "pattern": "gradient", "aura": "none"}, {"id": "duck_064", "index": 64, "name": "初雪绒球鸭", "theme": "四季自然", "rarity": "R", "body": "#F0F9FF", "accent": "#93C5FD", "beak": "#FB923C", "hat": "beanie", "pattern": "sparkle", "aura": "sparkles"}, {"id": "duck_065", "index": 65, "name": "雨后彩虹鸭", "theme": "四季自然", "rarity": "SR", "body": "#F0FDF4", "accent": "#38BDF8", "beak": "#F59E0B", "hat": "cloud_puff", "pattern": "stripes", "aura": "rainbow_trail"}, {"id": "duck_066", "index": 66, "name": "极光冰川鸭", "theme": "四季自然", "rarity": "SSR", "body": "#ECFEFF", "accent": "#14B8A6", "beak": "#60A5FA", "hat": "ice_crown", "pattern": "gradient", "aura": "aura"}, {"id": "duck_067", "index": 67, "name": "珊瑚礁鸭", "theme": "四季自然", "rarity": "R", "body": "#FFE4E6", "accent": "#F97316", "beak": "#FB7185", "hat": "shell_crown", "pattern": "spots", "aura": "none"}, {"id": "duck_068", "index": 68, "name": "森系苔藓鸭", "theme": "四季自然", "rarity": "N", "body": "#DCFCE7", "accent": "#15803D", "beak": "#EAB308", "hat": "leaf", "pattern": "spots", "aura": "none"}, {"id": "duck_069", "index": 69, "name": "晚霞流云鸭", "theme": "四季自然", "rarity": "SR", "body": "#FFEDD5", "accent": "#EC4899", "beak": "#F59E0B", "hat": "cloud_puff", "pattern": "gradient", "aura": "floating_stars"}, {"id": "duck_070", "index": 70, "name": "星河月桂鸭", "theme": "四季自然", "rarity": "UR", "body": "#1E1B4B", "accent": "#FDE047", "beak": "#F59E0B", "hat": "laurel_crown", "pattern": "galaxy", "aura": "halo_ring"}, {"id": "duck_071", "index": 71, "name": "溏心荷包鸭", "theme": "美食搞怪", "rarity": "N", "body": "#FFFFFF", "accent": "#FACC15", "beak": "#F97316", "hat": "egg_yolk", "pattern": "solid", "aura": "none"}, {"id": "duck_072", "index": 72, "name": "川味火锅鸭", "theme": "美食搞怪", "rarity": "R", "body": "#FEE2E2", "accent": "#B91C1C", "beak": "#F59E0B", "hat": "chili", "pattern": "spots", "aura": "sparkles"}, {"id": "duck_073", "index": 73, "name": "三文鱼寿司鸭", "theme": "美食搞怪", "rarity": "N", "body": "#FFEDD5", "accent": "#F97316", "beak": "#1E293B", "hat": "nori_band", "pattern": "stripes", "aura": "none"}, {"id": "duck_074", "index": 74, "name": "芝士披萨鸭", "theme": "美食搞怪", "rarity": "N", "body": "#FEF3C7", "accent": "#EF4444", "beak": "#F59E0B", "hat": "chef_hat", "pattern": "spots", "aura": "none"}, {"id": "duck_075", "index": 75, "name": "波霸冰沙鸭", "theme": "美食搞怪", "rarity": "R", "body": "#E0E7FF", "accent": "#8B5CF6", "beak": "#F59E0B", "hat": "straw", "pattern": "boba", "aura": "none"}, {"id": "duck_076", "index": 76, "name": "焦香烤红薯鸭", "theme": "美食搞怪", "rarity": "N", "body": "#E9D5FF", "accent": "#9333EA", "beak": "#F59E0B", "hat": "leaf", "pattern": "gradient", "aura": "none"}, {"id": "duck_077", "index": 77, "name": "章鱼小丸鸭", "theme": "美食搞怪", "rarity": "R", "body": "#FDE68A", "accent": "#92400E", "beak": "#EA580C", "hat": "ribbon", "pattern": "stripes", "aura": "none"}, {"id": "duck_078", "index": 78, "name": "脆皮金烤鸭", "theme": "美食搞怪", "rarity": "SR", "body": "#F59E0B", "accent": "#9A3412", "beak": "#D97706", "hat": "chef_hat", "pattern": "gradient", "aura": "sparkles"}, {"id": "duck_079", "index": 79, "name": "西瓜冰棒鸭", "theme": "美食搞怪", "rarity": "R", "body": "#BBF7D0", "accent": "#EF4444", "beak": "#F59E0B", "hat": "leaf", "pattern": "spots", "aura": "none"}, {"id": "duck_080", "index": 80, "name": "黄金薯条鸭", "theme": "美食搞怪", "rarity": "SR", "body": "#FEF08A", "accent": "#DC2626", "beak": "#F59E0B", "hat": "crown", "pattern": "stripes", "aura": "sparkles"}, {"id": "duck_081", "index": 81, "name": "星空梵高鸭", "theme": "艺术名画", "rarity": "SSR", "body": "#1E3A8A", "accent": "#FACC15", "beak": "#F59E0B", "hat": "beret", "pattern": "galaxy", "aura": "floating_stars"}, {"id": "duck_082", "index": 82, "name": "蒙娜丽莎鸭", "theme": "艺术名画", "rarity": "SR", "body": "#D6C7B2", "accent": "#78350F", "beak": "#D97706", "hat": "ribbon", "pattern": "gradient", "aura": "none"}, {"id": "duck_083", "index": 83, "name": "浮世绘浪鸭", "theme": "艺术名画", "rarity": "SR", "body": "#E0F2FE", "accent": "#1E40AF", "beak": "#F59E0B", "hat": "bamboo_hat", "pattern": "stripes", "aura": "sparkles"}, {"id": "duck_084", "index": 84, "name": "波普安迪鸭", "theme": "艺术名画", "rarity": "R", "body": "#FCE7F3", "accent": "#EC4899", "beak": "#22D3EE", "hat": "shades", "pattern": "checker", "aura": "none"}, {"id": "duck_085", "index": 85, "name": "莫奈睡莲鸭", "theme": "艺术名画", "rarity": "SR", "body": "#DCFCE7", "accent": "#818CF8", "beak": "#F472B6", "hat": "flower", "pattern": "floral", "aura": "petal_aura"}, {"id": "duck_086", "index": 86, "name": "巴洛克金鸭", "theme": "艺术名画", "rarity": "SSR", "body": "#FEF3C7", "accent": "#B45309", "beak": "#D97706", "hat": "crown", "pattern": "gold_trim", "aura": "aura"}, {"id": "duck_087", "index": 87, "name": "抽象毕加索鸭", "theme": "艺术名画", "rarity": "R", "body": "#FEF9C3", "accent": "#2563EB", "beak": "#EF4444", "hat": "beret", "pattern": "checker", "aura": "none"}, {"id": "duck_088", "index": 88, "name": "极简包豪斯鸭", "theme": "艺术名画", "rarity": "N", "body": "#F8FAFC", "accent": "#DC2626", "beak": "#2563EB", "hat": "cap", "pattern": "stripes", "aura": "none"}, {"id": "duck_089", "index": 89, "name": "霓虹涂鸦鸭", "theme": "艺术名画", "rarity": "R", "body": "#312E81", "accent": "#4ADE80", "beak": "#F472B6", "hat": "headphones", "pattern": "spots", "aura": "sparkles"}, {"id": "duck_090", "index": 90, "name": "琉璃彩绘鸭", "theme": "艺术名画", "rarity": "UR", "body": "#E0F2FE", "accent": "#C084FC", "beak": "#FBBF24", "hat": "halo", "pattern": "sparkle", "aura": "rainbow_trail"}, {"id": "duck_091", "index": 91, "name": "太阳神阿波罗鸭", "theme": "传说限定", "rarity": "SSR", "body": "#FEF08A", "accent": "#F97316", "beak": "#EA580C", "hat": "sun_crown", "pattern": "gold_trim", "aura": "aura"}, {"id": "duck_092", "index": 92, "name": "月神阿尔忒弥斯", "theme": "传说限定", "rarity": "SSR", "body": "#E0E7FF", "accent": "#818CF8", "beak": "#FDE047", "hat": "moon_crown", "pattern": "galaxy", "aura": "halo_ring"}, {"id": "duck_093", "index": 93, "name": "创世星云鸭", "theme": "传说限定", "rarity": "UR", "body": "#1E1B4B", "accent": "#EC4899", "beak": "#38BDF8", "hat": "halo", "pattern": "galaxy", "aura": "rainbow_trail"}, {"id": "duck_094", "index": 94, "name": "时光沙漏鸭", "theme": "传说限定", "rarity": "SR", "body": "#FEF3C7", "accent": "#0EA5E9", "beak": "#D97706", "hat": "top_hat", "pattern": "gold_trim", "aura": "floating_stars"}, {"id": "duck_095", "index": 95, "name": "翡翠凤凰鸭", "theme": "传说限定", "rarity": "SSR", "body": "#D1FAE5", "accent": "#10B981", "beak": "#F59E0B", "hat": "flower_crown", "pattern": "gold_trim", "aura": "wings"}, {"id": "duck_096", "index": 96, "name": "银河星神鸭", "theme": "传说限定", "rarity": "UR", "body": "#0F172A", "accent": "#60A5FA", "beak": "#FDE047", "hat": "crown", "pattern": "galaxy", "aura": "halo_ring"}, {"id": "duck_097", "index": 97, "name": "黄金圣杯鸭", "theme": "传说限定", "rarity": "SR", "body": "#FEF08A", "accent": "#CA8A04", "beak": "#B45309", "hat": "crown", "pattern": "gold_trim", "aura": "sparkles"}, {"id": "duck_098", "index": 98, "name": "幻彩极光鸭", "theme": "传说限定", "rarity": "SSR", "body": "#ECFEFF", "accent": "#F472B6", "beak": "#38BDF8", "hat": "halo", "pattern": "gradient", "aura": "rainbow_trail"}, {"id": "duck_099", "index": 99, "name": "苍穹之主鸭", "theme": "传说限定", "rarity": "UR", "body": "#DBEAFE", "accent": "#2563EB", "beak": "#F59E0B", "hat": "imperial_crown", "pattern": "sparkle", "aura": "wings"}, {"id": "duck_100", "index": 100, "name": "永恒梦境鸭", "theme": "传说限定", "rarity": "UR", "body": "#FCE7F3", "accent": "#A855F7", "beak": "#FBBF24", "hat": "unicorn_horn", "pattern": "galaxy", "aura": "petal_aura"}], "avatar_skins": [{"id": "avatar_001", "index": 1, "name": "奶油针织少年", "theme": "日常元气", "rarity": "N", "skin": "#FFE4C8", "hair": "#4A3222", "top": "#FDE68A", "bottom": "#64748B", "hairStyle": "short", "hat": "none", "aura": "none"}, {"id": "avatar_002", "index": 2, "name": "元气牛仔女孩", "theme": "日常元气", "rarity": "N", "skin": "#FFE4C8", "hair": "#5C3A21", "top": "#60A5FA", "bottom": "#1E3A8A", "hairStyle": "twin_tails", "hat": "cap", "aura": "none"}, {"id": "avatar_003", "index": 3, "name": "条纹海魂衫", "theme": "日常元气", "rarity": "N", "skin": "#FFE0C2", "hair": "#2C2C3A", "top": "#38BDF8", "bottom": "#1E40AF", "hairStyle": "bob", "hat": "beret", "aura": "none"}, {"id": "avatar_004", "index": 4, "name": "奶杏卫衣控", "theme": "日常元气", "rarity": "N", "skin": "#FFE6CC", "hair": "#6D4C41", "top": "#F5D0A9", "bottom": "#475569", "hairStyle": "fluffy", "hat": "hoodie", "aura": "none"}, {"id": "avatar_005", "index": 5, "name": "森系背带裤", "theme": "日常元气", "rarity": "R", "skin": "#FFE4C8", "hair": "#5D4037", "top": "#4ADE80", "bottom": "#166534", "hairStyle": "long", "hat": "straw_hat", "aura": "none"}, {"id": "avatar_006", "index": 6, "name": "薄荷开衫客", "theme": "日常元气", "rarity": "R", "skin": "#FFE8D6", "hair": "#3E2723", "top": "#6EE7B7", "bottom": "#334155", "hairStyle": "short", "hat": "glasses", "aura": "sparkles"}, {"id": "avatar_007", "index": 7, "name": "焦糖毛衣控", "theme": "日常元气", "rarity": "R", "skin": "#FFE0BD", "hair": "#4E342E", "top": "#D97706", "bottom": "#78350F", "hairStyle": "wavy", "hat": "beanie", "aura": "none"}, {"id": "avatar_008", "index": 8, "name": "云朵家居服", "theme": "日常元气", "rarity": "SR", "skin": "#FFF0E0", "hair": "#6B4F4B", "top": "#E0F2FE", "bottom": "#93C5FD", "hairStyle": "bun", "hat": "bear_ears", "aura": "sparkles"}, {"id": "avatar_009", "index": 9, "name": "草莓波点裙", "theme": "日常元气", "rarity": "SR", "skin": "#FFE4EC", "hair": "#5C3A21", "top": "#FB7185", "bottom": "#BE123C", "hairStyle": "twin_tails", "hat": "ribbon", "aura": "petal_aura"}, {"id": "avatar_010", "index": 10, "name": "暖阳风衣客", "theme": "日常元气", "rarity": "SSR", "skin": "#FFE4C8", "hair": "#2B2D42", "top": "#F59E0B", "bottom": "#451A03", "hairStyle": "long", "hat": "beret", "aura": "aura"}, {"id": "avatar_011", "index": 11, "name": "樱花水手服", "theme": "校园学院", "rarity": "N", "skin": "#FFE4C8", "hair": "#3B2820", "top": "#F9A8D4", "bottom": "#1E3A8A", "hairStyle": "long", "hat": "ribbon", "aura": "none"}, {"id": "avatar_012", "index": 12, "name": "英伦格纹西装", "theme": "校园学院", "rarity": "R", "skin": "#FFE2C6", "hair": "#4A3222", "top": "#B91C1C", "bottom": "#334155", "hairStyle": "short", "hat": "beret", "aura": "none"}, {"id": "avatar_013", "index": 13, "name": "复古海军领", "theme": "校园学院", "rarity": "N", "skin": "#FFE6CC", "hair": "#1E293B", "top": "#3B82F6", "bottom": "#0F172A", "hairStyle": "bob", "hat": "none", "aura": "none"}, {"id": "avatar_014", "index": 14, "name": "篮球社主力", "theme": "校园学院", "rarity": "N", "skin": "#FAD7B5", "hair": "#27272A", "top": "#EF4444", "bottom": "#18181B", "hairStyle": "spiky", "hat": "headband", "aura": "none"}, {"id": "avatar_015", "index": 15, "name": "美术生画袍", "theme": "校园学院", "rarity": "R", "skin": "#FFE4C8", "hair": "#5D4037", "top": "#FDE047", "bottom": "#475569", "hairStyle": "wavy", "hat": "beret", "aura": "none"}, {"id": "avatar_016", "index": 16, "name": "音乐社提琴手", "theme": "校园学院", "rarity": "SR", "skin": "#FFE8D6", "hair": "#2C2C3A", "top": "#312E81", "bottom": "#1E1B4B", "hairStyle": "long", "hat": "ribbon", "aura": "music_aura"}, {"id": "avatar_017", "index": 17, "name": "图书管理员", "theme": "校园学院", "rarity": "R", "skin": "#FFE6CC", "hair": "#4E342E", "top": "#0D9488", "bottom": "#134E4A", "hairStyle": "bun", "hat": "glasses", "aura": "none"}, {"id": "avatar_018", "index": 18, "name": "弓道部部员", "theme": "校园学院", "rarity": "SR", "skin": "#FFE4C8", "hair": "#18181B", "top": "#F8FAFC", "bottom": "#1E293B", "hairStyle": "ponytail", "hat": "ribbon", "aura": "sparkles"}, {"id": "avatar_019", "index": 19, "name": "滑板社酷盖", "theme": "校园学院", "rarity": "R", "skin": "#FAD7B5", "hair": "#3F3F46", "top": "#8B5CF6", "bottom": "#18181B", "hairStyle": "spiky", "hat": "cap", "aura": "none"}, {"id": "avatar_020", "index": 20, "name": "毕业学士服", "theme": "校园学院", "rarity": "SSR", "skin": "#FFE4C8", "hair": "#2B2D42", "top": "#1E293B", "bottom": "#F59E0B", "hairStyle": "long", "hat": "grad_cap", "aura": "aura"}, {"id": "avatar_021", "index": 21, "name": "青瓷马面裙", "theme": "国风汉服", "rarity": "R", "skin": "#FFE8D6", "hair": "#1E293B", "top": "#38BDF8", "bottom": "#1D4ED8", "hairStyle": "bun", "hat": "hanfu_hairpin", "aura": "none"}, {"id": "avatar_022", "index": 22, "name": "水墨竹影袍", "theme": "国风汉服", "rarity": "R", "skin": "#FFE4C8", "hair": "#0F172A", "top": "#10B981", "bottom": "#064E3B", "hairStyle": "ponytail", "hat": "bamboo_hat", "aura": "none"}, {"id": "avatar_023", "index": 23, "name": "敦煌飞天装", "theme": "国风汉服", "rarity": "SSR", "skin": "#FFE4C8", "hair": "#3B2820", "top": "#F59E0B", "bottom": "#0D9488", "hairStyle": "long", "hat": "halo", "aura": "ribbon_aura"}, {"id": "avatar_024", "index": 24, "name": "红梅披风侠", "theme": "国风汉服", "rarity": "SR", "skin": "#FFE4C8", "hair": "#18181B", "top": "#DC2626", "bottom": "#450A0A", "hairStyle": "ponytail", "hat": "hanfu_hairpin", "aura": "petal_aura"}, {"id": "avatar_025", "index": 25, "name": "锦鲤唐制裙", "theme": "国风汉服", "rarity": "SR", "skin": "#FFE8D6", "hair": "#2C2C3A", "top": "#FB7185", "bottom": "#F97316", "hairStyle": "twin_bun", "hat": "flower", "aura": "sparkles"}, {"id": "avatar_026", "index": 26, "name": "玉兰宋制衫", "theme": "国风汉服", "rarity": "N", "skin": "#FFF0E0", "hair": "#3B2820", "top": "#A7F3D0", "bottom": "#047857", "hairStyle": "long", "hat": "hanfu_hairpin", "aura": "none"}, {"id": "avatar_027", "index": 27, "name": "江湖白衣客", "theme": "国风汉服", "rarity": "R", "skin": "#FFE4C8", "hair": "#1E293B", "top": "#F8FAFC", "bottom": "#475569", "hairStyle": "ponytail", "hat": "none", "aura": "sparkles"}, {"id": "avatar_028", "index": 28, "name": "紫禁华彩服", "theme": "国风汉服", "rarity": "SSR", "skin": "#FFE4C8", "hair": "#18181B", "top": "#EAB308", "bottom": "#991B1B", "hairStyle": "bun", "hat": "imperial_crown", "aura": "aura"}, {"id": "avatar_029", "index": 29, "name": "龙纹锦衣卫", "theme": "国风汉服", "rarity": "SR", "skin": "#FAD7B5", "hair": "#1E293B", "top": "#B91C1C", "bottom": "#F59E0B", "hairStyle": "short", "hat": "detective_hat", "aura": "sparkles"}, {"id": "avatar_030", "index": 30, "name": "青鸾仙子装", "theme": "国风汉服", "rarity": "UR", "skin": "#FFF0E6", "hair": "#1E3A8A", "top": "#2DD4BF", "bottom": "#0F766E", "hairStyle": "long", "hat": "flower_crown", "aura": "wings"}, {"id": "avatar_031", "index": 31, "name": "草莓蛋糕裙", "theme": "甜美洛丽塔", "rarity": "R", "skin": "#FFE8EC", "hair": "#7C4A33", "top": "#FB7185", "bottom": "#FFF1F2", "hairStyle": "twin_tails", "hat": "ribbon", "aura": "sparkles"}, {"id": "avatar_032", "index": 32, "name": "黑巧哥特裙", "theme": "甜美洛丽塔", "rarity": "SR", "skin": "#FFF0F5", "hair": "#18181B", "top": "#312E81", "bottom": "#09090B", "hairStyle": "wavy", "hat": "crown", "aura": "floating_stars"}, {"id": "avatar_033", "index": 33, "name": "星夜爱丽丝", "theme": "甜美洛丽塔", "rarity": "SR", "skin": "#FFE8D6", "hair": "#FACC15", "top": "#60A5FA", "bottom": "#1E3A8A", "hairStyle": "long", "hat": "ribbon", "aura": "floating_stars"}, {"id": "avatar_034", "index": 34, "name": "奶油蕾丝裙", "theme": "甜美洛丽塔", "rarity": "N", "skin": "#FFF0E0", "hair": "#8D5B3E", "top": "#FEF3C7", "bottom": "#D97706", "hairStyle": "bob", "hat": "bonnet", "aura": "none"}, {"id": "avatar_035", "index": 35, "name": "樱桃茶会裙", "theme": "甜美洛丽塔", "rarity": "R", "skin": "#FFE4E6", "hair": "#5C3A21", "top": "#E11D48", "bottom": "#881337", "hairStyle": "twin_tails", "hat": "beret", "aura": "none"}, {"id": "avatar_036", "index": 36, "name": "紫藤花嫁裙", "theme": "甜美洛丽塔", "rarity": "SSR", "skin": "#FFF0F6", "hair": "#A855F7", "top": "#C084FC", "bottom": "#6B21A8", "hairStyle": "long", "hat": "flower_crown", "aura": "petal_aura"}, {"id": "avatar_037", "index": 37, "name": "焦糖熊熊裙", "theme": "甜美洛丽塔", "rarity": "N", "skin": "#FFE4C8", "hair": "#6D4C41", "top": "#D97706", "bottom": "#78350F", "hairStyle": "twin_bun", "hat": "bear_ears", "aura": "none"}, {"id": "avatar_038", "index": 38, "name": "人鱼泡沫裙", "theme": "甜美洛丽塔", "rarity": "SR", "skin": "#FFE8E6", "hair": "#38BDF8", "top": "#2DD4BF", "bottom": "#0284C7", "hairStyle": "wavy", "hat": "shell_crown", "aura": "sparkles"}, {"id": "avatar_039", "index": 39, "name": "甜心马戏团", "theme": "甜美洛丽塔", "rarity": "R", "skin": "#FFE4C8", "hair": "#EC4899", "top": "#F43F5E", "bottom": "#FACC15", "hairStyle": "twin_tails", "hat": "top_hat", "aura": "none"}, {"id": "avatar_040", "index": 40, "name": "月光芭蕾裙", "theme": "甜美洛丽塔", "rarity": "UR", "skin": "#FFF5F8", "hair": "#E2E8F0", "top": "#A5B4FC", "bottom": "#4F46E5", "hairStyle": "bun", "hat": "crown", "aura": "halo_ring"}, {"id": "avatar_041", "index": 41, "name": "霓虹机能服", "theme": "赛博朋克", "rarity": "R", "skin": "#FFE4C8", "hair": "#22D3EE", "top": "#1E293B", "bottom": "#06B6D4", "hairStyle": "spiky", "hat": "visor", "aura": "none"}, {"id": "avatar_042", "index": 42, "name": "夜城骇客装", "theme": "赛博朋克", "rarity": "SR", "skin": "#FAD7B5", "hair": "#A855F7", "top": "#0F172A", "bottom": "#EC4899", "hairStyle": "short", "hat": "headphones", "aura": "cyber_wings"}, {"id": "avatar_043", "index": 43, "name": "全息偶像服", "theme": "赛博朋克", "rarity": "SSR", "skin": "#FFE8EC", "hair": "#F472B6", "top": "#38BDF8", "bottom": "#7C3AED", "hairStyle": "twin_tails", "hat": "headphones", "aura": "aura"}, {"id": "avatar_044", "index": 44, "name": "银翼猎手装", "theme": "赛博朋克", "rarity": "SR", "skin": "#FFE4C8", "hair": "#CBD5E1", "top": "#334155", "bottom": "#38BDF8", "hairStyle": "short", "hat": "visor", "aura": "sparkles"}, {"id": "avatar_045", "index": 45, "name": "激光滑轮客", "theme": "赛博朋克", "rarity": "R", "skin": "#FFE4C8", "hair": "#4ADE80", "top": "#6366F1", "bottom": "#1E1B4B", "hairStyle": "ponytail", "hat": "goggles", "aura": "none"}, {"id": "avatar_046", "index": 46, "name": "未来实验袍", "theme": "赛博朋克", "rarity": "N", "skin": "#FFE8D6", "hair": "#38BDF8", "top": "#F8FAFC", "bottom": "#0EA5E9", "hairStyle": "bob", "hat": "glasses", "aura": "none"}, {"id": "avatar_047", "index": 47, "name": "量子突击装", "theme": "赛博朋克", "rarity": "SR", "skin": "#FAD7B5", "hair": "#1E293B", "top": "#2563EB", "bottom": "#0F172A", "hairStyle": "spiky", "hat": "visor", "aura": "floating_stars"}, {"id": "avatar_048", "index": 48, "name": "蒸汽机械师", "theme": "赛博朋克", "rarity": "R", "skin": "#FFE0BD", "hair": "#92400E", "top": "#B45309", "bottom": "#451A03", "hairStyle": "fluffy", "hat": "goggles", "aura": "none"}, {"id": "avatar_049", "index": 49, "name": "像素电玩客", "theme": "赛博朋克", "rarity": "N", "skin": "#FFE4C8", "hair": "#F43F5E", "top": "#10B981", "bottom": "#1E293B", "hairStyle": "short", "hat": "cap", "aura": "none"}, {"id": "avatar_050", "index": 50, "name": "星际漫游服", "theme": "赛博朋克", "rarity": "UR", "skin": "#FFE8E6", "hair": "#E0E7FF", "top": "#4F46E5", "bottom": "#22D3EE", "hairStyle": "long", "hat": "astronaut_helmet", "aura": "halo_ring"}, {"id": "avatar_051", "index": 51, "name": "皇家白骑士", "theme": "奇幻冒险", "rarity": "SR", "skin": "#FFE4C8", "hair": "#FACC15", "top": "#F8FAFC", "bottom": "#2563EB", "hairStyle": "short", "hat": "crown", "aura": "cape"}, {"id": "avatar_052", "index": 52, "name": "星辰大魔导", "theme": "奇幻冒险", "rarity": "SSR", "skin": "#FFE8D6", "hair": "#C084FC", "top": "#4C1D95", "bottom": "#F59E0B", "hairStyle": "long", "hat": "witch_hat", "aura": "floating_stars"}, {"id": "avatar_053", "index": 53, "name": "精灵弓箭手", "theme": "奇幻冒险", "rarity": "R", "skin": "#FFE8D6", "hair": "#FDE047", "top": "#16A34A", "bottom": "#14532D", "hairStyle": "long", "hat": "leaf", "aura": "none"}, {"id": "avatar_054", "index": 54, "name": "龙裔驯兽师", "theme": "奇幻冒险", "rarity": "SR", "skin": "#FAD7B5", "hair": "#DC2626", "top": "#991B1B", "bottom": "#450A0A", "hairStyle": "spiky", "hat": "horns", "aura": "wings"}, {"id": "avatar_055", "index": 55, "name": "炼金术士袍", "theme": "奇幻冒险", "rarity": "R", "skin": "#FFE4C8", "hair": "#B45309", "top": "#D97706", "bottom": "#334155", "hairStyle": "bob", "hat": "goggles", "aura": "sparkles"}, {"id": "avatar_056", "index": 56, "name": "海盗船长装", "theme": "奇幻冒险", "rarity": "R", "skin": "#FAD7B5", "hair": "#1E293B", "top": "#DC2626", "bottom": "#18181B", "hairStyle": "wavy", "hat": "pirate_hat", "aura": "none"}, {"id": "avatar_057", "index": 57, "name": "吟游诗人服", "theme": "奇幻冒险", "rarity": "N", "skin": "#FFE4C8", "hair": "#65A30D", "top": "#22C55E", "bottom": "#78350F", "hairStyle": "fluffy", "hat": "beret", "aura": "music_aura"}, {"id": "avatar_058", "index": 58, "name": "暗影刺客装", "theme": "奇幻冒险", "rarity": "SR", "skin": "#FFE0C2", "hair": "#18181B", "top": "#334155", "bottom": "#09090B", "hairStyle": "short", "hat": "hoodie", "aura": "aura"}, {"id": "avatar_059", "index": 59, "name": "圣光牧师袍", "theme": "奇幻冒险", "rarity": "SSR", "skin": "#FFF0E6", "hair": "#FDE68A", "top": "#FEF9C3", "bottom": "#F59E0B", "hairStyle": "long", "hat": "halo", "aura": "halo_ring"}, {"id": "avatar_060", "index": 60, "name": "天空飞行家", "theme": "奇幻冒险", "rarity": "UR", "skin": "#FFE4C8", "hair": "#38BDF8", "top": "#0284C7", "bottom": "#F59E0B", "hairStyle": "ponytail", "hat": "pilot_cap", "aura": "wings"}, {"id": "avatar_061", "index": 61, "name": "米其林主厨", "theme": "职场达人", "rarity": "N", "skin": "#FFE4C8", "hair": "#3B2820", "top": "#FFFFFF", "bottom": "#1E293B", "hairStyle": "short", "hat": "chef_hat", "aura": "none"}, {"id": "avatar_062", "index": 62, "name": "温柔白大褂", "theme": "职场达人", "rarity": "N", "skin": "#FFE8D6", "hair": "#2C2C3A", "top": "#F8FAFC", "bottom": "#38BDF8", "hairStyle": "bun", "hat": "glasses", "aura": "none"}, {"id": "avatar_063", "index": 63, "name": "金牌咖啡师", "theme": "职场达人", "rarity": "N", "skin": "#FFE4C8", "hair": "#5C3A21", "top": "#92400E", "bottom": "#451A03", "hairStyle": "fluffy", "hat": "beret", "aura": "none"}, {"id": "avatar_064", "index": 64, "name": "建筑设计师", "theme": "职场达人", "rarity": "R", "skin": "#FFE4C8", "hair": "#1E293B", "top": "#475569", "bottom": "#0F172A", "hairStyle": "short", "hat": "glasses", "aura": "none"}, {"id": "avatar_065", "index": 65, "name": "交响指挥家", "theme": "职场达人", "rarity": "SR", "skin": "#FFE8D6", "hair": "#18181B", "top": "#0F172A", "bottom": "#F59E0B", "hairStyle": "wavy", "hat": "top_hat", "aura": "music_aura"}, {"id": "avatar_066", "index": 66, "name": "时尚主编装", "theme": "职场达人", "rarity": "SR", "skin": "#FFE4C8", "hair": "#B91C1C", "top": "#18181B", "bottom": "#EC4899", "hairStyle": "bob", "hat": "shades", "aura": "sparkles"}, {"id": "avatar_067", "index": 67, "name": "花店甜心主", "theme": "职场达人", "rarity": "R", "skin": "#FFE8EC", "hair": "#7C4A33", "top": "#4ADE80", "bottom": "#F472B6", "hairStyle": "long", "hat": "flower_crown", "aura": "petal_aura"}, {"id": "avatar_068", "index": 68, "name": "烘焙甜点师", "theme": "职场达人", "rarity": "N", "skin": "#FFE4C8", "hair": "#6D4C41", "top": "#F9A8D4", "bottom": "#FFF1F2", "hairStyle": "twin_bun", "hat": "chef_hat", "aura": "none"}, {"id": "avatar_069", "index": 69, "name": "摄影旅行家", "theme": "职场达人", "rarity": "R", "skin": "#FAD7B5", "hair": "#3F3F46", "top": "#CA8A04", "bottom": "#334155", "hairStyle": "short", "hat": "cap", "aura": "none"}, {"id": "avatar_070", "index": 70, "name": "宇航员服", "theme": "职场达人", "rarity": "SSR", "skin": "#FFE4C8", "hair": "#1E293B", "top": "#F8FAFC", "bottom": "#2563EB", "hairStyle": "short", "hat": "astronaut_helmet", "aura": "floating_stars"}, {"id": "avatar_071", "index": 71, "name": "街头嘻哈装", "theme": "运动潮酷", "rarity": "N", "skin": "#FAD7B5", "hair": "#18181B", "top": "#F97316", "bottom": "#1E293B", "hairStyle": "spiky", "hat": "cap", "aura": "none"}, {"id": "avatar_072", "index": 72, "name": "滑雪防风服", "theme": "运动潮酷", "rarity": "R", "skin": "#FFE4C8", "hair": "#3B82F6", "top": "#06B6D4", "bottom": "#0F172A", "hairStyle": "short", "hat": "goggles", "aura": "none"}, {"id": "avatar_073", "index": 73, "name": "网球复古装", "theme": "运动潮酷", "rarity": "N", "skin": "#FFE8D6", "hair": "#5C3A21", "top": "#22C55E", "bottom": "#F8FAFC", "hairStyle": "ponytail", "hat": "headband", "aura": "none"}, {"id": "avatar_074", "index": 74, "name": "冲浪沙滩装", "theme": "运动潮酷", "rarity": "N", "skin": "#F3C79F", "hair": "#D97706", "top": "#38BDF8", "bottom": "#FACC15", "hairStyle": "fluffy", "hat": "shades", "aura": "none"}, {"id": "avatar_075", "index": 75, "name": "赛车手连体服", "theme": "运动潮酷", "rarity": "SR", "skin": "#FFE4C8", "hair": "#1E293B", "top": "#EF4444", "bottom": "#18181B", "hairStyle": "short", "hat": "helmet", "aura": "sparkles"}, {"id": "avatar_076", "index": 76, "name": "拳击潮酷装", "theme": "运动潮酷", "rarity": "R", "skin": "#FAD7B5", "hair": "#27272A", "top": "#DC2626", "bottom": "#FACC15", "hairStyle": "spiky", "hat": "headband", "aura": "none"}, {"id": "avatar_077", "index": 77, "name": "攀岩户外装", "theme": "运动潮酷", "rarity": "N", "skin": "#FAD7B5", "hair": "#4A3222", "top": "#EAB308", "bottom": "#334155", "hairStyle": "ponytail", "hat": "beanie", "aura": "none"}, {"id": "avatar_078", "index": 78, "name": "花滑演出服", "theme": "运动潮酷", "rarity": "SSR", "skin": "#FFF0F5", "hair": "#93C5FD", "top": "#60A5FA", "bottom": "#3B82F6", "hairStyle": "bun", "hat": "ice_crown", "aura": "aura"}, {"id": "avatar_079", "index": 79, "name": "瑜伽柔雾装", "theme": "运动潮酷", "rarity": "R", "skin": "#FFE8D6", "hair": "#4E342E", "top": "#C4B5FD", "bottom": "#7C3AED", "hairStyle": "bun", "hat": "none", "aura": "none"}, {"id": "avatar_080", "index": 80, "name": "极速飞人装", "theme": "运动潮酷", "rarity": "SR", "skin": "#FAD7B5", "hair": "#0F172A", "top": "#22D3EE", "bottom": "#0F172A", "hairStyle": "spiky", "hat": "visor", "aura": "rainbow_trail"}, {"id": "avatar_081", "index": 81, "name": "新春瑞狮服", "theme": "节日限定", "rarity": "SR", "skin": "#FFE4C8", "hair": "#18181B", "top": "#DC2626", "bottom": "#F59E0B", "hairStyle": "twin_bun", "hat": "lion_hat", "aura": "sparkles"}, {"id": "avatar_082", "index": 82, "name": "圣诞麋鹿装", "theme": "节日限定", "rarity": "R", "skin": "#FFE8D6", "hair": "#6D4C41", "top": "#DC2626", "bottom": "#16A34A", "hairStyle": "wavy", "hat": "santa_hat", "aura": "sparkles"}, {"id": "avatar_083", "index": 83, "name": "万圣南瓜巫", "theme": "节日限定", "rarity": "R", "skin": "#FFE4C8", "hair": "#7C3AED", "top": "#F97316", "bottom": "#1E1B4B", "hairStyle": "long", "hat": "witch_hat", "aura": "floating_stars"}, {"id": "avatar_084", "index": 84, "name": "中秋玉兔装", "theme": "节日限定", "rarity": "SR", "skin": "#FFF0E6", "hair": "#1E293B", "top": "#FDE68A", "bottom": "#C084FC", "hairStyle": "long", "hat": "bunny_ears", "aura": "halo_ring"}, {"id": "avatar_085", "index": 85, "name": "七夕鹊桥服", "theme": "节日限定", "rarity": "SR", "skin": "#FFE8EC", "hair": "#1E293B", "top": "#F472B6", "bottom": "#6366F1", "hairStyle": "bun", "hat": "hanfu_hairpin", "aura": "petal_aura"}, {"id": "avatar_086", "index": 86, "name": "夏日浴衣装", "theme": "节日限定", "rarity": "N", "skin": "#FFE4C8", "hair": "#3B2820", "top": "#38BDF8", "bottom": "#F43F5E", "hairStyle": "bun", "hat": "flower", "aura": "none"}, {"id": "avatar_087", "index": 87, "name": "元宵花灯服", "theme": "节日限定", "rarity": "R", "skin": "#FFE4C8", "hair": "#2C2C3A", "top": "#FB923C", "bottom": "#DC2626", "hairStyle": "twin_bun", "hat": "ribbon", "aura": "lantern"}, {"id": "avatar_088", "index": 88, "name": "复活节兔装", "theme": "节日限定", "rarity": "N", "skin": "#FFE8EC", "hair": "#F59E0B", "top": "#A7F3D0", "bottom": "#F472B6", "hairStyle": "twin_tails", "hat": "bunny_ears", "aura": "none"}, {"id": "avatar_089", "index": 89, "name": "感恩枫叶装", "theme": "节日限定", "rarity": "N", "skin": "#FFE4C8", "hair": "#7C2D12", "top": "#EA580C", "bottom": "#78350F", "hairStyle": "wavy", "hat": "beret", "aura": "none"}, {"id": "avatar_090", "index": 90, "name": "跨年烟火服", "theme": "节日限定", "rarity": "SSR", "skin": "#FFE8D6", "hair": "#1E1B4B", "top": "#312E81", "bottom": "#FACC15", "hairStyle": "long", "hat": "crown", "aura": "rainbow_trail"}, {"id": "avatar_091", "index": 91, "name": "晨曦太阳神", "theme": "传说神明", "rarity": "SSR", "skin": "#FFE8D6", "hair": "#FACC15", "top": "#F97316", "bottom": "#FEF08A", "hairStyle": "long", "hat": "sun_crown", "aura": "aura"}, {"id": "avatar_092", "index": 92, "name": "星河月之女", "theme": "传说神明", "rarity": "SSR", "skin": "#FFF0F8", "hair": "#E0E7FF", "top": "#312E81", "bottom": "#818CF8", "hairStyle": "long", "hat": "moon_crown", "aura": "halo_ring"}, {"id": "avatar_093", "index": 93, "name": "时间守护者", "theme": "传说神明", "rarity": "SR", "skin": "#FFE4C8", "hair": "#CBD5E1", "top": "#0EA5E9", "bottom": "#1E293B", "hairStyle": "short", "hat": "top_hat", "aura": "floating_stars"}, {"id": "avatar_094", "index": 94, "name": "翡翠风之灵", "theme": "传说神明", "rarity": "SR", "skin": "#FFE8D6", "hair": "#34D399", "top": "#10B981", "bottom": "#065F46", "hairStyle": "wavy", "hat": "laurel_crown", "aura": "wings"}, {"id": "avatar_095", "index": 95, "name": "深海海皇装", "theme": "传说神明", "rarity": "SSR", "skin": "#FFE4C8", "hair": "#38BDF8", "top": "#0284C7", "bottom": "#1E3A8A", "hairStyle": "long", "hat": "crown", "aura": "aura"}, {"id": "avatar_096", "index": 96, "name": "苍穹雷霆君", "theme": "传说神明", "rarity": "SSR", "skin": "#FFE4C8", "hair": "#FDE047", "top": "#1D4ED8", "bottom": "#0F172A", "hairStyle": "spiky", "hat": "imperial_crown", "aura": "cyber_wings"}, {"id": "avatar_097", "index": 97, "name": "樱花神明装", "theme": "传说神明", "rarity": "UR", "skin": "#FFF0F5", "hair": "#F9A8D4", "top": "#FB7185", "bottom": "#FFF1F2", "hairStyle": "long", "hat": "flower_crown", "aura": "petal_aura"}, {"id": "avatar_098", "index": 98, "name": "梦境编织者", "theme": "传说神明", "rarity": "UR", "skin": "#FFF5FA", "hair": "#C084FC", "top": "#7C3AED", "bottom": "#F472B6", "hairStyle": "wavy", "hat": "halo", "aura": "rainbow_trail"}, {"id": "avatar_099", "index": 99, "name": "创世星辰衣", "theme": "传说神明", "rarity": "UR", "skin": "#FFF0E6", "hair": "#FDE047", "top": "#1E1B4B", "bottom": "#38BDF8", "hairStyle": "long", "hat": "halo", "aura": "halo_ring"}, {"id": "avatar_100", "index": 100, "name": "永恒极光使", "theme": "传说神明", "rarity": "UR", "skin": "#FFF5F8", "hair": "#A5F3FC", "top": "#2DD4BF", "bottom": "#A855F7", "hairStyle": "long", "hat": "ice_crown", "aura": "rainbow_trail"}], "furniture_catalog": [{"id": "sofa_cloud", "name": "奶油云朵沙发", "category": "客厅", "price": 0, "w": 170, "h": 92, "interact": "sit", "desc": "软糯云朵造型，点击可以坐下休息"}, {"id": "fireplace", "name": "暖心壁炉", "category": "客厅", "price": 0, "w": 124, "h": 126, "interact": "toggle_fire", "desc": "点击开关暖心炉火，冬天超治愈"}, {"id": "coffee_table", "name": "橡木茶几", "category": "客厅", "price": 0, "w": 110, "h": 58, "interact": "tea", "desc": "摆着下午茶与小甜点"}, {"id": "knit_rug", "name": "圆形针织地毯", "category": "客厅", "price": 0, "w": 220, "h": 110, "interact": "none", "layer": "floor", "desc": "铺在地面上瞬间提升温馨感"}, {"id": "floor_lamp", "name": "落地暖光灯", "category": "客厅", "price": 0, "w": 56, "h": 130, "interact": "toggle_lamp", "desc": "点击开关柔和暖黄灯光"}, {"id": "vinyl_player", "name": "复古黑胶唱片机", "category": "客厅", "price": 120, "w": 76, "h": 88, "interact": "dance", "desc": "点击播放旋律并触发双人共舞"}, {"id": "princess_bed", "name": "奶油软床", "category": "卧室", "price": 0, "w": 176, "h": 120, "interact": "sleep", "desc": "点击可以和鸭鸭一起安心打盹"}, {"id": "nightstand", "name": "床头小夜灯柜", "category": "卧室", "price": 0, "w": 58, "h": 72, "interact": "toggle_lamp", "desc": "温柔陪伴每一个夜晚"}, {"id": "mirror", "name": "法式全身镜", "category": "卧室", "price": 90, "w": 64, "h": 134, "interact": "wardrobe", "desc": "点击快速打开 200 款皮肤衣橱"}, {"id": "wardrobe", "name": "原木大衣柜", "category": "卧室", "price": 140, "w": 106, "h": 146, "interact": "wardrobe", "desc": "收纳所有抽到的华丽皮肤"}, {"id": "star_projector", "name": "星空投影仪", "category": "卧室", "price": 180, "w": 52, "h": 54, "interact": "toggle_stars", "desc": "点击在房间洒满梦幻星河"}, {"id": "duck_nest", "name": "软绵绵鸭鸭窝", "category": "鸭鸭专属", "price": 0, "w": 96, "h": 64, "interact": "duck_nap", "desc": "柯尔鸭最爱蜷缩打盹的小窝"}, {"id": "duck_pool", "name": "迷你鸭鸭泳池", "category": "鸭鸭专属", "price": 150, "w": 136, "h": 82, "interact": "duck_splash", "desc": "点击让柯尔鸭扑腾戏水嘎嘎叫"}, {"id": "duck_bowl", "name": "自动喂食盆", "category": "鸭鸭专属", "price": 0, "w": 68, "h": 44, "interact": "feed", "desc": "点击投喂鸭鸭，收获亲密度与金币"}, {"id": "duck_toy", "name": "鸭鸭游乐滑梯", "category": "鸭鸭专属", "price": 130, "w": 104, "h": 88, "interact": "duck_play", "desc": "点击让鸭鸭开心转圈跳跃"}, {"id": "photo_wall", "name": "鸭鸭成长照片墙", "category": "鸭鸭专属", "price": 80, "w": 130, "h": 80, "interact": "happy", "layer": "wall", "desc": "记录与柯尔鸭的每一个可爱瞬间"}, {"id": "study_desk", "name": "实木书桌", "category": "书房娱乐", "price": 0, "w": 124, "h": 92, "interact": "sit", "desc": "放着台灯与笔记本的温馨书桌"}, {"id": "bookshelf", "name": "满墙书架", "category": "书房娱乐", "price": 110, "w": 112, "h": 148, "interact": "starry", "desc": "摆满童话书与鸭鸭百科"}, {"id": "piano", "name": "奶油立式钢琴", "category": "书房娱乐", "price": 220, "w": 132, "h": 116, "interact": "dance", "desc": "点击弹奏治愈钢琴曲并起舞"}, {"id": "mini_arcade", "name": "复古迷你街机", "category": "书房娱乐", "price": 160, "w": 74, "h": 122, "interact": "minigame", "desc": "点击直接开玩接金币小游戏"}, {"id": "fiddle_plant", "name": "琴叶榕绿植", "category": "绿植装饰", "price": 0, "w": 68, "h": 122, "interact": "none", "desc": "为小家带来自然生机"}, {"id": "monstera", "name": "龟背竹盆栽", "category": "绿植装饰", "price": 60, "w": 74, "h": 98, "interact": "none", "desc": "INS 风网红大叶绿植"}, {"id": "cat_clock", "name": "复古挂钟", "category": "绿植装饰", "price": 70, "w": 56, "h": 56, "interact": "none", "layer": "wall", "desc": "滴答滴答记录悠闲时光"}, {"id": "fairy_lights", "name": "暖心星星串灯", "category": "绿植装饰", "price": 0, "w": 220, "h": 44, "interact": "toggle_lamp", "layer": "wall", "desc": "氛围感拉满的暖光小串灯"}]};
+    const DUCK_SKINS = CATALOG.duck_skins;
+    const AVATAR_SKINS = CATALOG.avatar_skins;
+    const FURNITURE_CATALOG = CATALOG.furniture_catalog;
+    const GACHA_CFG = CATALOG.gacha_config;
+
+    const DUCK_MAP = Object.fromEntries(DUCK_SKINS.map(s => [s.id, s]));
+    const AVATAR_MAP = Object.fromEntries(AVATAR_SKINS.map(s => [s.id, s]));
+    const FURN_MAP = Object.fromEntries(FURNITURE_CATALOG.map(f => [f.id, f]));
+
+    let audioCtx = null;
+    function getAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function playTone(freq, dur = 0.12, type = 'sine', vol = 0.08, endFreq = null) {
+      const ctx = getAudio();
+      if (!ctx) return;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, ctx.currentTime);
+      if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, ctx.currentTime + dur);
+      g.gain.setValueAtTime(vol, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + dur);
+    }
+    function playQuack() { playTone(620, 0.09, 'triangle', 0.11, 460); setTimeout(() => playTone(560, 0.11, 'triangle', 0.10, 410), 85); }
+    function playCoinSfx() { playTone(987, 0.07, 'sine', 0.09); setTimeout(() => playTone(1318, 0.14, 'sine', 0.09), 65); }
+    function playPopSfx() { playTone(520, 0.08, 'sine', 0.07, 780); }
+    function playFanfare() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.18, 'triangle', 0.09), i * 80)); }
+
+    const SAVE_KEY = 'duck_town_v2_save_v1';
+    function getDefaultHomePlacements() {
+      return [
+        { uid: 'f1', id: 'knit_rug', x: 520, y: 505, flip: false, scale: 1.05 },
+        { uid: 'f2', id: 'fairy_lights', x: 550, y: 120, flip: false, scale: 1.0 },
+        { uid: 'f3', id: 'fireplace', x: 205, y: 345, flip: false, scale: 1.0 },
+        { uid: 'f4', id: 'sofa_cloud', x: 470, y: 395, flip: false, scale: 1.0 },
+        { uid: 'f5', id: 'coffee_table', x: 470, y: 495, flip: false, scale: 1.0 },
+        { uid: 'f6', id: 'floor_lamp', x: 350, y: 355, flip: false, scale: 1.0 },
+        { uid: 'f7', id: 'princess_bed', x: 890, y: 405, flip: false, scale: 1.0 },
+        { uid: 'f8', id: 'nightstand', x: 765, y: 385, flip: false, scale: 1.0 },
+        { uid: 'f9', id: 'duck_nest', x: 675, y: 530, flip: false, scale: 1.05 },
+        { uid: 'f10', id: 'duck_bowl', x: 780, y: 575, flip: false, scale: 1.0 },
+        { uid: 'f11', id: 'study_desk', x: 185, y: 535, flip: false, scale: 1.0 },
+        { uid: 'f12', id: 'fiddle_plant', x: 95, y: 375, flip: false, scale: 1.0 },
+      ];
+    }
+    function createInitialState() {
+      return {
+        playerName: '小满', coins: 1200, bond: 12, pity: 0, scene: 'town',
+        equippedDuckId: 'duck_001', equippedAvatarId: 'avatar_001',
+        ownedDucks: ['duck_001'], ownedAvatars: ['avatar_001'],
+        ownedFurniture: FURNITURE_CATALOG.filter(f => f.price === 0).map(f => f.id),
+        home: { lighting: 'day', wall: 'cream', floor: 'honey', fireOn: true, lampOn: true, starsOn: false, placements: getDefaultHomePlacements() }
+      };
+    }
+    let state = createInitialState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        state = Object.assign(createInitialState(), parsed);
+        state.home = Object.assign(createInitialState().home, parsed.home || {});
+        if (!Array.isArray(state.home.placements) || !state.home.placements.length) state.home.placements = getDefaultHomePlacements();
+        if (!DUCK_MAP[state.equippedDuckId]) state.equippedDuckId = 'duck_001';
+        if (!AVATAR_MAP[state.equippedAvatarId]) state.equippedAvatarId = 'avatar_001';
+      } catch (e) {}
+    }
+    function saveState() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
+    loadState();
+
+    const WORLD_W = 1800, WORLD_H = 1200, HOME_W = 1100, HOME_H = 720;
+    const player = { x: 900, y: 690, tx: 900, ty: 690, dir: 1, walkPhase: 0, moving: false, expr: 'happy', act: 'idle', actTimer: 0, bubble: '欢迎来到柯尔鸭小镇 v2.0！', bubbleTimer: 220 };
+    const duck = { x: 955, y: 710, tx: 955, ty: 710, dir: 1, waddle: 0, moving: false, expr: 'happy', act: 'idle', actTimer: 0, bubble: '嘎嘎~ 一起抽皮肤回家装修吧！', bubbleTimer: 240 };
+
+    const particles = [];
+    function spawnParticles(x, y, type, count = 8) {
+      const icons = { heart: '💖', star: '✨', note: '🎵', zzz: '💤', feather: '🪶', coin: '🪙', confetti: '🎉', splash: '💧' };
+      for (let i = 0; i < count; i++) {
+        particles.push({ x: x + (Math.random() - 0.5) * 34, y: y + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 1.8, vy: -1.1 - Math.random() * 1.6, life: 55 + Math.random() * 35, text: icons[type] || '✨', size: 14 + Math.random() * 6 });
+      }
+    }
+
+    const BUILDINGS = [
+      { id: 'home', name: '🏡 我的温馨小屋', x: 260, y: 210, w: 230, h: 175, roof: '#fb7185', wall: '#fff7ed', action: 'go_home' },
+      { id: 'gacha', name: '🎰 梦幻扭蛋屋', x: 785, y: 185, w: 230, h: 175, roof: '#a855f7', wall: '#fdf4ff', action: 'open_gacha' },
+      { id: 'wardrobe', name: '👗 百变时装店', x: 1310, y: 210, w: 230, h: 175, roof: '#38bdf8', wall: '#f0f9ff', action: 'open_wardrobe' },
+      { id: 'arcade', name: '🎮 鸭鸭游乐场', x: 1310, y: 780, w: 220, h: 165, roof: '#10b981', wall: '#ecfdf5', action: 'open_minigame' },
+      { id: 'cafe', name: '☕ 奶油甜品屋', x: 260, y: 790, w: 220, h: 165, roof: '#f59e0b', wall: '#fffbeb', action: 'cafe_treat' },
+    ];
+    const NPCS = [
+      { name: '糖糖', avatarId: 'avatar_009', duckId: 'duck_003', x: 640, y: 540, tx: 640, ty: 540, dx: 685, dy: 555, phase: 0, bubble: '草莓大福鸭太软萌啦！', timer: 120 },
+      { name: '阿墨', avatarId: 'avatar_021', duckId: 'duck_031', x: 1140, y: 560, tx: 1140, ty: 560, dx: 1185, dy: 575, phase: 1, bubble: '青花瓷韵鸭配马面裙绝了~', timer: 180 },
+      { name: '星辰', avatarId: 'avatar_043', duckId: 'duck_051', x: 960, y: 860, tx: 960, ty: 860, dx: 1005, dy: 875, phase: 2, bubble: '刚十连抽出了霓虹机甲鸭！', timer: 240 },
+      { name: '桃桃', avatarId: 'avatar_031', duckId: 'duck_041', x: 560, y: 840, tx: 560, ty: 840, dx: 605, dy: 855, phase: 3, bubble: '可以带鸭鸭回家装修啦！', timer: 300 },
+    ];
+    const TOWN_COINS = Array.from({ length: 14 }, () => ({ x: 240 + Math.random() * 1320, y: 430 + Math.random() * 580, collected: false, respawn: 0 }));
+
+    function drawAura(ctx, aura, x, y, r, t) {
+      if (!aura || aura === 'none') return;
+      ctx.save();
+      if (aura === 'aura' || aura === 'dragon_aura') {
+        const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r * 1.55);
+        g.addColorStop(0, aura === 'dragon_aura' ? 'rgba(250,204,21,0.42)' : 'rgba(251,191,36,0.34)');
+        g.addColorStop(1, 'rgba(251,191,36,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.55, 0, Math.PI * 2); ctx.fill();
+      } else if (aura === 'halo_ring') {
+        ctx.strokeStyle = 'rgba(192,132,252,0.75)'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(x, y + r * 0.65, r * 1.1, r * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (aura === 'rainbow_trail') {
+        ['#f472b6', '#facc15', '#34d399', '#38bdf8', '#a855f7'].forEach((c, idx) => {
+          ctx.strokeStyle = c; ctx.globalAlpha = 0.45; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(x, y + 6, r * (1.05 + idx * 0.1), Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+        });
+      } else if (aura === 'wings' || aura === 'cyber_wings') {
+        const flap = Math.sin(t * 6) * 0.25;
+        ctx.fillStyle = aura === 'cyber_wings' ? 'rgba(34,211,238,0.65)' : 'rgba(255,255,255,0.88)';
+        ctx.strokeStyle = aura === 'cyber_wings' ? '#06b6d4' : '#cbd5e1'; ctx.lineWidth = 1.5;
+        [-1, 1].forEach(side => {
+          ctx.save(); ctx.translate(x + side * r * 0.55, y); ctx.rotate(side * (-0.3 + flap));
+          ctx.beginPath(); ctx.ellipse(side * r * 0.55, 0, r * 0.62, r * 0.26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+        });
+      } else {
+        for (let i = 0; i < 4; i++) {
+          const ang = t * 1.8 + (i * Math.PI * 2) / 4;
+          ctx.fillStyle = aura === 'petal_aura' ? '#f472b6' : aura === 'music_aura' ? '#6366f1' : aura === 'lantern' ? '#ef4444' : '#facc15';
+          ctx.beginPath(); ctx.arc(x + Math.cos(ang) * r * 1.15, y + Math.sin(ang) * r * 0.75 - 6, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawHat(ctx, hat, x, y, r, accent) {
+      if (!hat || hat === 'none') return;
+      ctx.save(); ctx.translate(x, y);
+      if (hat.includes('crown')) {
+        ctx.fillStyle = hat === 'ice_crown' ? '#7dd3fc' : hat === 'laurel_crown' ? '#22c55e' : '#facc15';
+        ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(-r*0.55,0); ctx.lineTo(-r*0.65,-r*0.55); ctx.lineTo(-r*0.22,-r*0.22); ctx.lineTo(0,-r*0.72); ctx.lineTo(r*0.22,-r*0.22); ctx.lineTo(r*0.65,-r*0.55); ctx.lineTo(r*0.55,0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (['beret','cap','beanie','pilot_cap','detective_hat','pirate_hat','bonnet'].includes(hat)) {
+        ctx.fillStyle = accent || '#f43f5e';
+        ctx.beginPath(); ctx.ellipse(0, -r*0.12, r*0.78, r*0.36, -0.1, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -r*0.48, r*0.14, 0, Math.PI*2); ctx.fill();
+      } else if (hat === 'witch_hat') {
+        ctx.fillStyle = '#4c1d95';
+        ctx.beginPath(); ctx.ellipse(0, 0, r*0.95, r*0.22, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-r*0.55,0); ctx.lineTo(r*0.12,-r*1.15); ctx.lineTo(r*0.55,0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(-r*0.42, -r*0.16, r*0.84, r*0.14);
+      } else if (['chef_hat','cloud_puff','cream','nurse_cap'].includes(hat)) {
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(-r*0.32,-r*0.35,r*0.32,0,Math.PI*2); ctx.arc(0,-r*0.5,r*0.38,0,Math.PI*2); ctx.arc(r*0.32,-r*0.35,r*0.32,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillRect(-r*0.5, -r*0.22, r, r*0.26);
+      } else if (hat === 'bunny_ears') {
+        ctx.fillStyle = '#fff5f7'; ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1.4;
+        [-0.3, 0.3].forEach((ox, idx) => { ctx.save(); ctx.translate(ox*r,-r*0.1); ctx.rotate(idx===0?-0.2:0.2); ctx.beginPath(); ctx.ellipse(0,-r*0.55,r*0.18,r*0.55,0,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.restore(); });
+      } else if (hat.includes('ears')) {
+        ctx.fillStyle = hat === 'panda_ears' ? '#1e293b' : (accent || '#fb923c');
+        [-0.45, 0.45].forEach(ox => {
+          ctx.beginPath();
+          if (hat.includes('bear') || hat.includes('panda') || hat.includes('koala')) ctx.arc(ox*r, -r*0.15, r*0.28, 0, Math.PI*2);
+          else { ctx.moveTo(ox*r-r*0.22,0); ctx.lineTo(ox*r,-r*0.62); ctx.lineTo(ox*r+r*0.22,0); ctx.closePath(); }
+          ctx.fill();
+        });
+      } else if (hat === 'halo') {
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0, -r*0.55, r*0.65, r*0.18, 0, 0, Math.PI*2); ctx.stroke();
+      } else if (['flower','sunflower','strawberry'].includes(hat)) {
+        const cols = hat === 'sunflower' ? ['#facc15','#eab308'] : ['#fb7185','#f472b6','#fde047'];
+        for (let i=0;i<5;i++) { const a=(i*Math.PI*2)/5; ctx.fillStyle=cols[i%cols.length]; ctx.beginPath(); ctx.arc(Math.cos(a)*r*0.26,-r*0.25+Math.sin(a)*r*0.2,r*0.18,0,Math.PI*2); ctx.fill(); }
+        ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(0,-r*0.25,r*0.14,0,Math.PI*2); ctx.fill();
+      } else if (hat === 'ribbon' || hat === 'hanfu_hairpin') {
+        ctx.fillStyle = accent || '#ec4899';
+        ctx.beginPath(); ctx.ellipse(-r*0.28,-r*0.15,r*0.28,r*0.16,-0.3,0,Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(r*0.28,-r*0.15,r*0.28,r*0.16,0.3,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0,-r*0.15,r*0.12,0,Math.PI*2); ctx.fill();
+      } else if (hat === 'unicorn_horn' || hat === 'horns') {
+        ctx.fillStyle = hat === 'horns' ? '#dc2626' : '#f472b6';
+        ctx.beginPath(); ctx.moveTo(-r*0.18,0); ctx.lineTo(0,-r*0.85); ctx.lineTo(r*0.18,0); ctx.closePath(); ctx.fill();
+      } else if (hat === 'bamboo_hat' || hat === 'straw_hat') {
+        ctx.fillStyle = '#eab308'; ctx.strokeStyle = '#854d0e'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(-r*1.05,2); ctx.lineTo(0,-r*0.52); ctx.lineTo(r*1.05,2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (hat === 'astronaut_helmet' || hat === 'helmet') {
+        ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 2.4; ctx.fillStyle = 'rgba(224,242,254,0.28)';
+        ctx.beginPath(); ctx.arc(0, r*0.45, r*1.08, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      } else if (hat === 'top_hat' || hat === 'grad_cap') {
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(-r*0.72,-r*0.12,r*1.44,r*0.14); ctx.fillRect(-r*0.46,-r*0.72,r*0.92,r*0.62);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(-r*0.46,-r*0.24,r*0.92,r*0.12);
+      } else if (['santa_hat','red_hood','lion_hat'].includes(hat)) {
+        ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.moveTo(-r*0.6,0); ctx.lineTo(r*0.1,-r*0.9); ctx.lineTo(r*0.6,0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-r*0.68,-r*0.1,r*1.36,r*0.18); ctx.beginPath(); ctx.arc(r*0.18,-r*0.88,r*0.16,0,Math.PI*2); ctx.fill();
+      } else if (hat === 'headphones') {
+        ctx.strokeStyle = accent || '#06b6d4'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(0,r*0.35,r*0.95,Math.PI,0); ctx.stroke();
+        ctx.fillStyle = accent || '#06b6d4'; ctx.fillRect(-r*1.05,r*0.15,r*0.22,r*0.45); ctx.fillRect(r*0.83,r*0.15,r*0.22,r*0.45);
+      } else if (['visor','goggles','shades','glasses'].includes(hat)) {
+        ctx.fillStyle = hat === 'visor' ? 'rgba(34,211,238,0.85)' : 'rgba(15,23,42,0.85)';
+        ctx.beginPath(); ctx.roundRect(-r*0.65, r*0.25, r*1.3, r*0.32, 6); ctx.fill();
+      } else {
+        ctx.fillStyle = hat === 'egg_yolk' ? '#facc15' : hat === 'chili' ? '#ef4444' : '#22c55e';
+        ctx.beginPath(); ctx.ellipse(0, -r*0.24, r*0.26, r*0.16, -0.35, 0, Math.PI*2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawCallDuck(ctx, x, y, skin, opts = {}) {
+      const scale = opts.scale || 1, waddle = opts.waddle || 0, dir = opts.dir || 1, expr = opts.expr || 'happy', act = opts.act || 'idle', bubble = opts.bubble || '';
+      const t = performance.now() / 1000;
+      ctx.save(); ctx.translate(x, y);
+
+      let bounceY = Math.sin(waddle) * 2.5, rot = Math.sin(waddle) * 0.08, scaleX = scale * dir, scaleY = scale, wingLift = 0;
+      if (act === 'hop') bounceY = -Math.abs(Math.sin(t * 9)) * 22;
+      else if (act === 'flap') { bounceY = -Math.abs(Math.sin(t * 14)) * 7; wingLift = Math.sin(t * 24) * 0.85; }
+      else if (act === 'spin') { scaleX = scale * Math.cos(t * 10); bounceY = -6 - Math.sin(t * 10) * 4; }
+      else if (act === 'dance') { rot = Math.sin(t * 10) * 0.22; bounceY = -Math.abs(Math.sin(t * 10)) * 9; wingLift = Math.sin(t * 14) * 0.55; }
+      else if (act === 'nuzzle') { rot = 0.18 * Math.sin(t * 9); bounceY = -2; }
+      else if (act === 'nap') { scaleY = scale * 0.78; bounceY = 6; }
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.16)'; ctx.beginPath(); ctx.ellipse(0, 14 * scale, 18 * scale, 6 * scale, 0, 0, Math.PI * 2); ctx.fill();
+      drawAura(ctx, skin.aura, 0, bounceY - 4, 22 * scale, t);
+
+      ctx.translate(0, bounceY); ctx.rotate(rot); ctx.scale(scaleX, scaleY);
+
+      if (act !== 'nap') {
+        ctx.fillStyle = skin.beak || '#ff9f43';
+        const step = Math.sin(waddle) * 3;
+        ctx.beginPath(); ctx.ellipse(-6 + step, 13, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(6 - step, 13, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = skin.body || '#FFFDF7'; ctx.strokeStyle = 'rgba(71, 85, 105, 0.35)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(-2, 2, 18, 13, -0.05, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      if (['spots','boba','floral'].includes(skin.pattern)) {
+        ctx.fillStyle = skin.accent;
+        [[-8,2],[-1,6],[6,1],[-5,-3]].forEach(([px,py]) => { ctx.beginPath(); ctx.arc(px,py,2.5,0,Math.PI*2); ctx.fill(); });
+      } else if (skin.pattern === 'stripes') {
+        ctx.strokeStyle = skin.accent; ctx.lineWidth = 2.5;
+        [-8,-2,4].forEach(sx => { ctx.beginPath(); ctx.moveTo(sx,-8); ctx.lineTo(sx-2,11); ctx.stroke(); });
+      } else if (skin.pattern === 'galaxy' || skin.pattern === 'sparkle') {
+        ctx.fillStyle = '#fde047';
+        [[-9,0],[-2,6],[5,-1]].forEach(([px,py]) => { ctx.beginPath(); ctx.arc(px,py,1.6,0,Math.PI*2); ctx.fill(); });
+      } else if (skin.pattern === 'gold_trim') {
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(-2,2,16,11,-0.05,0,Math.PI*2); ctx.stroke();
+      } else if (skin.pattern === 'cyber_grid') {
+        ctx.strokeStyle = skin.accent; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(-14,2); ctx.lineTo(10,2); ctx.moveTo(-4,-8); ctx.lineTo(-4,12); ctx.stroke();
+      } else if (skin.pattern === 'panda') {
+        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.ellipse(-6,4,8,9,0.2,0,Math.PI*2); ctx.fill();
+      }
+
+      ctx.save(); ctx.translate(-4, 1); ctx.rotate(-0.2 - wingLift);
+      ctx.fillStyle = skin.accent || '#ffe6b3'; ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.ellipse(-2, 2, 10, 6, 0.15, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+
+      ctx.fillStyle = skin.body || '#FFFDF7';
+      ctx.beginPath(); ctx.moveTo(-18,0); ctx.lineTo(-24,-6); ctx.lineTo(-15,-5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(9, -11, 13.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = expr === 'shy' ? 'rgba(244,63,94,0.55)' : 'rgba(251,113,133,0.36)';
+      ctx.beginPath(); ctx.ellipse(13, -7, 4.2, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = skin.beak || '#ff9f43';
+      if (expr === 'quack') {
+        ctx.beginPath(); ctx.ellipse(23,-11,6.2,3.2,-0.25,0,Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(23,-6,6.0,2.8,0.28,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(21,-8.5,2.3,0,Math.PI*2); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.ellipse(22.5, -9, 6.2, 3.6, 0.05, 0, Math.PI * 2); ctx.fill();
+      }
+
+      const ex = 14, ey = -13;
+      if (expr === 'happy') {
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.1; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(ex, ey+1, 3.2, Math.PI*1.1, Math.PI*1.9); ctx.stroke();
+      } else if (expr === 'love') {
+        ctx.fillStyle = '#f43f5e'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('❤', ex-4, ey+4);
+      } else if (expr === 'starry') {
+        ctx.fillStyle = '#f59e0b'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('★', ex-4, ey+4);
+      } else if (expr === 'sleepy') {
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ex-3.5,ey); ctx.lineTo(ex+3.5,ey); ctx.stroke();
+      } else if (expr === 'surprised') {
+        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(ex,ey,3.6,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex+1,ey-1,1.4,0,Math.PI*2); ctx.fill();
+      } else if (expr === 'cool') {
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(ex-6,ey-3.5,11,6,2); ctx.fill();
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(ex-4,ey-2,3,1.5);
+      } else {
+        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(ex,ey,2.7,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex+0.8,ey-0.9,1,0,Math.PI*2); ctx.fill();
+      }
+      drawHat(ctx, skin.hat, 8, -22, 13, skin.accent);
+      ctx.restore();
+
+      if (expr === 'sleepy' || act === 'nap') {
+        ctx.save(); ctx.fillStyle = '#6366f1'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('Zzz', x+16*scale, y-24*scale-Math.sin(t*3)*4); ctx.restore();
+      } else if (expr === 'quack') {
+        ctx.save(); ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x+dir*28*scale, y-10*scale, 6+(t*20)%8, -0.5, 0.5); ctx.stroke(); ctx.restore();
+      } else if (expr === 'surprised') {
+        ctx.save(); ctx.fillStyle = '#ef4444'; ctx.font = 'bold 16px sans-serif'; ctx.fillText('!', x+14*scale, y-28*scale); ctx.restore();
+      }
+      if (bubble) drawSpeechBubble(ctx, x, y - 38 * scale, bubble, '#fffbeb', '#b45309');
+    }
+
+    function drawHumanAvatar(ctx, x, y, skin, opts = {}) {
+      const scale = opts.scale || 1, walkPhase = opts.walkPhase || 0, expr = opts.expr || 'happy', act = opts.act || 'idle', name = opts.name || '', bubble = opts.bubble || '';
+      const t = performance.now() / 1000;
+      ctx.save(); ctx.translate(x, y);
+
+      let bounceY = Math.abs(Math.sin(walkPhase)) * -3.5, bodyRot = 0, leftArmAng = Math.sin(walkPhase) * 0.45, rightArmAng = -Math.sin(walkPhase) * 0.45, legSwing = Math.sin(walkPhase) * 4, sitOffset = 0;
+      if (act === 'jump') { bounceY = -Math.abs(Math.sin(t * 8.5)) * 28; leftArmAng = -2.4; rightArmAng = 2.4; }
+      else if (act === 'wave') { rightArmAng = -2.3 + Math.sin(t * 14) * 0.55; }
+      else if (act === 'dance') { bodyRot = Math.sin(t * 9) * 0.14; bounceY = -Math.abs(Math.sin(t * 9)) * 8; leftArmAng = -1.6 + Math.sin(t * 9) * 0.8; rightArmAng = 1.6 + Math.sin(t * 9) * 0.8; }
+      else if (act === 'pet') { bodyRot = 0.18; rightArmAng = -0.8 + Math.sin(t * 12) * 0.35; }
+      else if (act === 'sit') { sitOffset = 7; legSwing = 0; }
+      else if (act === 'sleep') { bodyRot = 0.25; sitOffset = 9; }
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.18)'; ctx.beginPath(); ctx.ellipse(0, 24 * scale, 18 * scale, 6.5 * scale, 0, 0, Math.PI * 2); ctx.fill();
+      drawAura(ctx, skin.aura, 0, bounceY - 6, 28 * scale, t);
+
+      ctx.translate(0, bounceY + sitOffset); ctx.rotate(bodyRot); ctx.scale(scale, scale);
+
+      ctx.fillStyle = skin.hair || '#4A3222';
+      if (skin.hairStyle === 'long' || skin.hairStyle === 'wavy') { ctx.beginPath(); ctx.roundRect(-18, -28, 36, 36, 12); ctx.fill(); }
+      else if (skin.hairStyle === 'twin_tails') { ctx.beginPath(); ctx.ellipse(-20,-10,6,15,0.2,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.ellipse(20,-10,6,15,-0.2,0,Math.PI*2); ctx.fill(); }
+      else if (skin.hairStyle === 'bun') { ctx.beginPath(); ctx.arc(0,-34,8,0,Math.PI*2); ctx.fill(); }
+      else if (skin.hairStyle === 'twin_bun') { ctx.beginPath(); ctx.arc(-14,-30,7,0,Math.PI*2); ctx.arc(14,-30,7,0,Math.PI*2); ctx.fill(); }
+
+      ctx.fillStyle = skin.bottom || '#475569';
+      if (act === 'sit' || act === 'sleep') { ctx.beginPath(); ctx.roundRect(-12,10,10,9,4); ctx.fill(); ctx.beginPath(); ctx.roundRect(2,10,10,9,4); ctx.fill(); }
+      else { ctx.beginPath(); ctx.roundRect(-9,10+legSwing*0.4,7,13,3); ctx.fill(); ctx.beginPath(); ctx.roundRect(2,10-legSwing*0.4,7,13,3); ctx.fill(); }
+
+      ctx.fillStyle = skin.top || '#FDE68A'; ctx.strokeStyle = 'rgba(30,41,59,0.22)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(-13, -7, 26, 20, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = skin.bottom || '#334155'; ctx.beginPath(); ctx.moveTo(-6,-7); ctx.lineTo(0,-1); ctx.lineTo(6,-7); ctx.closePath(); ctx.fill();
+
+      ctx.save(); ctx.translate(-13,-3); ctx.rotate(leftArmAng); ctx.fillStyle = skin.top||'#FDE68A'; ctx.beginPath(); ctx.roundRect(-4,0,6,13,3); ctx.fill(); ctx.fillStyle = skin.skin||'#FFE4C8'; ctx.beginPath(); ctx.arc(-1,13,3.2,0,Math.PI*2); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(13,-3); ctx.rotate(rightArmAng); ctx.fillStyle = skin.top||'#FDE68A'; ctx.beginPath(); ctx.roundRect(-2,0,6,13,3); ctx.fill(); ctx.fillStyle = skin.skin||'#FFE4C8'; ctx.beginPath(); ctx.arc(1,13,3.2,0,Math.PI*2); ctx.fill(); ctx.restore();
+
+      ctx.fillStyle = skin.skin || '#FFE4C8'; ctx.beginPath(); ctx.arc(0, -19, 15.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = skin.hair || '#4A3222';
+      ctx.beginPath(); ctx.arc(0,-21,16,Math.PI*0.96,Math.PI*2.04); ctx.lineTo(15,-18); ctx.quadraticCurveTo(6,-24,0,-18); ctx.quadraticCurveTo(-6,-24,-15,-18); ctx.closePath(); ctx.fill();
+
+      ctx.fillStyle = expr === 'shy' ? 'rgba(244,63,94,0.52)' : 'rgba(251,113,133,0.34)';
+      ctx.beginPath(); ctx.ellipse(-8.5,-14.5,3.5,2,0,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(8.5,-14.5,3.5,2,0,0,Math.PI*2); ctx.fill();
+
+      const ey = -18; ctx.strokeStyle = '#1e293b'; ctx.fillStyle = '#1e293b'; ctx.lineWidth = 1.9; ctx.lineCap = 'round';
+      if (expr === 'happy') {
+        [-5.5,5.5].forEach(ex => { ctx.beginPath(); ctx.arc(ex,ey+1,2.8,Math.PI*1.1,Math.PI*1.9); ctx.stroke(); });
+        ctx.beginPath(); ctx.arc(0,-13.5,3.2,0.15,Math.PI-0.15); ctx.stroke();
+      } else if (expr === 'wink') {
+        ctx.beginPath(); ctx.arc(-5.5,ey,2.3,0,Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(5.5,ey+1,2.8,Math.PI*1.1,Math.PI*1.9); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0,-13.5,3.4,0.1,Math.PI-0.1); ctx.stroke();
+      } else if (expr === 'love') {
+        ctx.fillStyle = '#f43f5e'; ctx.font = 'bold 9px sans-serif'; ctx.fillText('❤',-9.5,ey+3); ctx.fillText('❤',1.5,ey+3);
+        ctx.strokeStyle = '#e11d48'; ctx.beginPath(); ctx.arc(0,-13.5,3.2,0.1,Math.PI-0.1); ctx.stroke();
+      } else if (expr === 'starry') {
+        ctx.fillStyle = '#f59e0b'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('★',-10,ey+3.5); ctx.fillText('★',1,ey+3.5);
+        ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(0,-12.8,2.5,0,Math.PI*2); ctx.fill();
+      } else if (expr === 'shy') {
+        [-5.5,5.5].forEach(ex => { ctx.beginPath(); ctx.arc(ex,ey,2.1,0,Math.PI*2); ctx.fill(); });
+        ctx.beginPath(); ctx.moveTo(-3,-12.5); ctx.quadraticCurveTo(0,-14,3,-12.5); ctx.stroke();
+      } else if (expr === 'sleepy') {
+        [-5.5,5.5].forEach(ex => { ctx.beginPath(); ctx.moveTo(ex-3,ey); ctx.lineTo(ex+3,ey); ctx.stroke(); });
+        ctx.beginPath(); ctx.ellipse(0,-12.5,2.2,2.8,0,0,Math.PI*2); ctx.stroke();
+      } else if (expr === 'surprised') {
+        [-5.5,5.5].forEach(ex => { ctx.beginPath(); ctx.arc(ex,ey,3.1,0,Math.PI*2); ctx.fill(); });
+        ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(0,-12.5,2.8,0,Math.PI*2); ctx.fill();
+      } else if (expr === 'cool') {
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(-11,ey-3.5,9.5,6,2); ctx.fill(); ctx.beginPath(); ctx.roundRect(1.5,ey-3.5,9.5,6,2); ctx.fill(); ctx.fillRect(-2,ey-1.5,4,1.5);
+        ctx.strokeStyle = '#1e293b'; ctx.beginPath(); ctx.moveTo(-3,-12.5); ctx.quadraticCurveTo(1,-11.5,4,-13.5); ctx.stroke();
+      }
+      drawHat(ctx, skin.hat, 0, -32, 15, skin.top);
+      ctx.restore();
+
+      if (expr === 'sleepy' || act === 'sleep') { ctx.save(); ctx.fillStyle = '#6366f1'; ctx.font = 'bold 13px sans-serif'; ctx.fillText('Zzz', x+16*scale, y-34*scale-Math.sin(t*3)*4); ctx.restore(); }
+      if (name) {
+        ctx.save(); ctx.font = 'bold 12px sans-serif'; const nw = ctx.measureText(name).width + 14;
+        ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.beginPath(); ctx.roundRect(x-nw/2, y+26*scale, nw, 19, 9); ctx.fill();
+        ctx.fillStyle = '#334155'; ctx.textAlign = 'center'; ctx.fillText(name, x, y+39.5*scale); ctx.restore();
+      }
+      if (bubble) drawSpeechBubble(ctx, x, y - 54 * scale, bubble, '#ffffff', '#334155');
+    }
+
+    function drawSpeechBubble(ctx, x, y, text, bg, fg) {
+      ctx.save(); ctx.font = 'bold 12px sans-serif';
+      const w = Math.min(220, ctx.measureText(text).width + 20);
+      ctx.fillStyle = bg; ctx.strokeStyle = 'rgba(251,191,36,0.75)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(x - w/2, y - 24, w, 26, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.fillText(text, x, y - 7, w - 12); ctx.restore();
+    }
+    function drawFurnitureItem(ctx, id, x, y, w, h, flip = false, scale = 1, t = 0) {
+      ctx.save(); ctx.translate(x, y); ctx.scale((flip ? -1 : 1) * scale, scale);
+      const hw = w / 2, hh = h / 2, meta = FURN_MAP[id] || {};
+      if (meta.layer !== 'wall' && meta.layer !== 'floor') {
+        ctx.fillStyle = 'rgba(78, 52, 46, 0.14)'; ctx.beginPath(); ctx.ellipse(0, hh - 4, hw * 0.88, 10, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      if (id === 'sofa_cloud') {
+        ctx.fillStyle = '#FFF8EE'; ctx.strokeStyle = '#D9B89C'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-hw,-hh+8,w,h-18,24); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FDE8D0'; ctx.beginPath(); ctx.roundRect(-hw+14,-4,w-28,hh-4,14); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FDA4AF'; ctx.beginPath(); ctx.roundRect(-hw+22,-16,30,22,8); ctx.fill();
+        ctx.fillStyle = '#FDE047'; ctx.beginPath(); ctx.roundRect(hw-52,-16,30,22,8); ctx.fill();
+      } else if (id === 'fireplace') {
+        ctx.fillStyle = '#E7D3BE'; ctx.strokeStyle = '#B08968'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-hw,-hh,w,h,10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#9C6644'; ctx.fillRect(-hw-6,-hh-4,w+12,16);
+        ctx.fillStyle = '#2B211E'; ctx.beginPath(); ctx.roundRect(-hw+22,-6,w-44,hh+2,[22,22,4,4]); ctx.fill();
+        if (state.home.fireOn) {
+          const flick = Math.sin(t*14)*4, g = ctx.createRadialGradient(0,22,4,0,22,65);
+          g.addColorStop(0,'rgba(251,146,60,0.45)'); g.addColorStop(1,'rgba(251,146,60,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,22,65,0,Math.PI*2); ctx.fill();
+          ctx.fillStyle = '#F97316'; ctx.beginPath(); ctx.moveTo(-18,42); ctx.quadraticCurveTo(0,-6+flick,18,42); ctx.fill();
+          ctx.fillStyle = '#FDE047'; ctx.beginPath(); ctx.moveTo(-10,42); ctx.quadraticCurveTo(0,12-flick,10,42); ctx.fill();
+        }
+      } else if (id === 'coffee_table') {
+        ctx.fillStyle = '#D4A373'; ctx.strokeStyle = '#9C6644'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-hw,-hh+6,w,h-20,12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#9C6644'; ctx.fillRect(-hw+14,hh-14,8,12); ctx.fillRect(hw-22,hh-14,8,12);
+        ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(-16,-6,9,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#FB7185'; ctx.beginPath(); ctx.roundRect(10,-12,20,12,4); ctx.fill();
+      } else if (id === 'knit_rug') {
+        ctx.fillStyle = 'rgba(254, 243, 199, 0.85)'; ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0,0,hw,hh,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#FBBF24'; ctx.lineWidth = 2; ctx.setLineDash([8,6]);
+        ctx.beginPath(); ctx.ellipse(0,0,hw*0.72,hh*0.72,0,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+      } else if (id === 'floor_lamp') {
+        ctx.fillStyle = '#78350F'; ctx.fillRect(-3,-18,6,hh+14); ctx.beginPath(); ctx.ellipse(0,hh-4,18,6,0,0,Math.PI*2); ctx.fill();
+        if (state.home.lampOn) {
+          const g = ctx.createRadialGradient(0,-24,5,0,-10,80); g.addColorStop(0,'rgba(254,240,138,0.52)'); g.addColorStop(1,'rgba(254,240,138,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,-10,80,0,Math.PI*2); ctx.fill();
+        }
+        ctx.fillStyle = state.home.lampOn ? '#FEF08A' : '#E2E8F0'; ctx.strokeStyle = '#D97706'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(-16,-hh+8); ctx.lineTo(16,-hh+8); ctx.lineTo(24,-14); ctx.lineTo(-24,-14); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (id === 'princess_bed') {
+        ctx.fillStyle = '#D4A373'; ctx.beginPath(); ctx.roundRect(-hw,-hh,w,h,14); ctx.fill();
+        ctx.fillStyle = '#FFFDF7'; ctx.beginPath(); ctx.roundRect(-hw+8,-hh+14,w-16,h-22,10); ctx.fill();
+        ctx.fillStyle = '#FECDD3'; ctx.beginPath(); ctx.roundRect(-hw+8,-2,w-16,hh-6,10); ctx.fill();
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#FDA4AF'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(-hw+18,-hh+20,56,28,10); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(10,-hh+20,56,28,10); ctx.fill(); ctx.stroke();
+      } else if (id === 'nightstand') {
+        ctx.fillStyle = '#D4A373'; ctx.strokeStyle = '#9C6644'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(-hw,-hh+14,w,h-18,8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = state.home.lampOn ? '#FEF08A' : '#CBD5E1'; ctx.beginPath(); ctx.arc(0,-hh+8,12,0,Math.PI*2); ctx.fill();
+      } else if (id === 'duck_nest') {
+        ctx.fillStyle = '#FDBA74'; ctx.strokeStyle = '#EA580C'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0,4,hw,hh*0.72,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFF7ED'; ctx.beginPath(); ctx.ellipse(0,4,hw*0.74,hh*0.48,0,0,Math.PI*2); ctx.fill();
+      } else if (id === 'duck_pool') {
+        ctx.fillStyle = '#38BDF8'; ctx.strokeStyle = '#0284C7'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0,4,hw,hh*0.74,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#BAE6FD'; ctx.beginPath(); ctx.ellipse(0,4,hw*0.82,hh*0.56,0,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(0,4,18+Math.sin(t*3)*6,8,0,0,Math.PI*2); ctx.stroke();
+      } else if (id === 'duck_bowl') {
+        ctx.fillStyle = '#FB7185'; ctx.strokeStyle = '#BE123C'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(-hw,-4,w,24,10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.ellipse(0,-4,hw*0.72,7,0,0,Math.PI*2); ctx.fill();
+      } else if (id === 'duck_toy') {
+        ctx.fillStyle = '#FDE047'; ctx.strokeStyle = '#CA8A04'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-hw+10,hh-8); ctx.lineTo(-hw+24,-hh+12); ctx.lineTo(hw-10,hh-8); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#38BDF8'; ctx.fillRect(-hw+12,-hh+12,22,16);
+      } else if (id === 'study_desk') {
+        ctx.fillStyle = '#C89B6E'; ctx.strokeStyle = '#8C5E3C'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-hw,-hh+16,w,18,6); ctx.fill(); ctx.stroke();
+        ctx.fillRect(-hw+8,-hh+34,12,hh+6); ctx.fillRect(hw-20,-hh+34,12,hh+6);
+        ctx.fillStyle = '#334155'; ctx.fillRect(-16,-hh-4,34,20);
+        ctx.fillStyle = '#38BDF8'; ctx.fillRect(-13,-hh-1,28,14);
+      } else if (id === 'bookshelf') {
+        ctx.fillStyle = '#B08968'; ctx.strokeStyle = '#7F5539'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-hw,-hh,w,h,8); ctx.fill(); ctx.stroke();
+        const bcols = ['#ef4444','#3b82f6','#10b981','#f59e0b','#a855f7'];
+        for (let row=0;row<3;row++) {
+          const ry = -hh+16+row*42; ctx.fillStyle = '#6B4226'; ctx.fillRect(-hw+8,ry+24,w-16,6);
+          for (let i=0;i<6;i++) { ctx.fillStyle = bcols[(row*3+i)%bcols.length]; ctx.fillRect(-hw+12+i*14,ry+2,11,22); }
+        }
+      } else if (id === 'piano') {
+        ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#D97706'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-hw,-hh,w,h-10,10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-hw+10,0,w-20,18);
+        ctx.fillStyle = '#1E293B'; for (let i=0;i<8;i++) ctx.fillRect(-hw+16+i*13,0,6,10);
+      } else if (id === 'mini_arcade') {
+        ctx.fillStyle = '#6366F1'; ctx.strokeStyle = '#312E81'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-hw,-hh,w,h,10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0F172A'; ctx.fillRect(-hw+10,-hh+18,w-20,38);
+        ctx.fillStyle = '#4ADE80'; ctx.font = 'bold 11px monospace'; ctx.fillText('DUCK!',-16,-hh+40);
+        ctx.fillStyle = '#F43F5E'; ctx.beginPath(); ctx.arc(-10,14,5,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(10,14,5,0,Math.PI*2); ctx.fill();
+      } else if (id === 'vinyl_player') {
+        ctx.fillStyle = '#9C6644'; ctx.strokeStyle = '#6B4226'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-hw,-hh+18,w,h-22,8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1E293B'; ctx.beginPath(); ctx.arc(0,-10,20,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#F43F5E'; ctx.beginPath(); ctx.arc(0,-10,6,0,Math.PI*2); ctx.fill();
+      } else if (id === 'mirror' || id === 'wardrobe') {
+        ctx.fillStyle = '#E6CCB2'; ctx.strokeStyle = '#9C6644'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-hw,-hh,w,h,id==='mirror'?28:8); ctx.fill(); ctx.stroke();
+        if (id === 'mirror') { ctx.fillStyle = '#E0F2FE'; ctx.beginPath(); ctx.roundRect(-hw+8,-hh+8,w-16,h-16,22); ctx.fill(); }
+        else { ctx.beginPath(); ctx.moveTo(0,-hh+6); ctx.lineTo(0,hh-6); ctx.stroke(); ctx.fillStyle='#D97706'; ctx.beginPath(); ctx.arc(-6,0,3,0,Math.PI*2); ctx.arc(6,0,3,0,Math.PI*2); ctx.fill(); }
+      } else if (id === 'star_projector') {
+        ctx.fillStyle = '#4F46E5'; ctx.beginPath(); ctx.arc(0,0,20,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = state.home.starsOn ? '#FDE047' : '#CBD5E1'; ctx.beginPath(); ctx.arc(0,-4,9,0,Math.PI*2); ctx.fill();
+      } else if (id === 'fiddle_plant' || id === 'monstera') {
+        ctx.fillStyle = '#D97706'; ctx.beginPath(); ctx.roundRect(-16,hh-34,32,30,6); ctx.fill();
+        ctx.fillStyle = id === 'monstera' ? '#15803D' : '#22C55E';
+        [[-14,-18],[14,-22],[0,-36],[-18,2],[18,0]].forEach(([lx,ly]) => { ctx.beginPath(); ctx.ellipse(lx,ly,15,10,lx*0.04,0,Math.PI*2); ctx.fill(); });
+      } else if (id === 'photo_wall') {
+        [[-36,-6,'#FEF3C7'],[0,4,'#FFE4E6'],[36,-6,'#E0F2FE']].forEach(([px,py,col]) => {
+          ctx.fillStyle='#FFFFFF'; ctx.strokeStyle='#B08968'; ctx.lineWidth=2; ctx.fillRect(px-16,py-18,32,36); ctx.strokeRect(px-16,py-18,32,36);
+          ctx.fillStyle=col; ctx.fillRect(px-12,py-14,24,24);
+        });
+      } else if (id === 'cat_clock') {
+        ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#B45309'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0,0,24,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-13); ctx.moveTo(0,0); ctx.lineTo(10,4); ctx.stroke();
+      } else if (id === 'fairy_lights') {
+        ctx.strokeStyle = '#92400E'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-hw,-10); ctx.quadraticCurveTo(0,18,hw,-10); ctx.stroke();
+        for (let i=0;i<=8;i++) {
+          const u=i/8; ctx.fillStyle = state.home.lampOn ? (i%2===0?'#FEF08A':'#FDA4AF') : '#CBD5E1';
+          ctx.beginPath(); ctx.arc(-hw+u*w, -10+Math.sin(u*Math.PI)*14, 5.5, 0, Math.PI*2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d');
+    let viewW = window.innerWidth, viewH = window.innerHeight;
+    function resize() { viewW = window.innerWidth; viewH = window.innerHeight; canvas.width = viewW; canvas.height = viewH; }
+    window.addEventListener('resize', resize); resize();
+
+    let camX = 0, camY = 0, homeScale = 1, homeOffX = 0, homeOffY = 0;
+    let decorateMode = false, selectedFurnUid = null, draggingFurnUid = null, dragOffX = 0, dragOffY = 0;
+
+    function renderTown(t) {
+      camX = Math.max(0, Math.min(WORLD_W - viewW, player.x - viewW / 2));
+      camY = Math.max(0, Math.min(WORLD_H - viewH, player.y - viewH / 2));
+      ctx.save(); ctx.translate(-camX, -camY);
+
+      ctx.fillStyle = '#c8e6a0'; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      ctx.fillStyle = '#b9dc8e';
+      for (let gx=100;gx<WORLD_W;gx+=220) for (let gy=100;gy<WORLD_H;gy+=190) { ctx.beginPath(); ctx.ellipse(gx,gy,54,24,0,0,Math.PI*2); ctx.fill(); }
+      ctx.fillStyle = '#f6e7cb';
+      ctx.beginPath(); ctx.roundRect(180,560,1440,120,40); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(830,260,140,760,40); ctx.fill();
+      ctx.fillStyle = '#fff5e1'; ctx.beginPath(); ctx.arc(900,620,130,0,Math.PI*2); ctx.fill();
+
+      ctx.fillStyle = '#7dd3fc'; ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(900,620,48,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(900,620,18+Math.sin(t*4)*6,0,Math.PI*2); ctx.stroke();
+
+      ctx.fillStyle = '#7dd3fc'; ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.ellipse(660,960,150,76,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      drawCallDuck(ctx, 640+Math.sin(t*0.9)*38, 955, DUCK_SKINS[4], { scale: 0.88, waddle: t*4, dir: Math.cos(t*0.9)>=0?1:-1 });
+
+      BUILDINGS.forEach(b => {
+        ctx.fillStyle = 'rgba(15,23,42,0.12)'; ctx.beginPath(); ctx.roundRect(b.x+8,b.y+18,b.w,b.h,20); ctx.fill();
+        ctx.fillStyle = b.wall; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(b.x,b.y+42,b.w,b.h-42,16); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = b.roof; ctx.beginPath(); ctx.moveTo(b.x-14,b.y+52); ctx.lineTo(b.x+b.w/2,b.y-6); ctx.lineTo(b.x+b.w+14,b.y+52); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.roundRect(b.x+b.w/2-20,b.y+b.h-54,40,54,[16,16,0,0]); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.roundRect(b.x+16,b.y+56,b.w-32,30,10); ctx.fill();
+        ctx.fillStyle = '#1e293b'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(b.name, b.x+b.w/2, b.y+76);
+      });
+
+      TOWN_COINS.forEach(c => {
+        if (c.collected) return;
+        const bob = Math.sin(t*5+c.x)*4;
+        ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(c.x, c.y+bob, 11, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#b45309'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('¥', c.x, c.y+bob+4);
+      });
+
+      const list = [
+        { y: player.y, fn: () => drawHumanAvatar(ctx, player.x, player.y, AVATAR_MAP[state.equippedAvatarId], { walkPhase: player.walkPhase, expr: player.expr, act: player.act, name: state.playerName, bubble: player.bubbleTimer>0?player.bubble:'' }) },
+        { y: duck.y, fn: () => drawCallDuck(ctx, duck.x, duck.y, DUCK_MAP[state.equippedDuckId], { waddle: duck.waddle, dir: duck.dir, expr: duck.expr, act: duck.act, bubble: duck.bubbleTimer>0?duck.bubble:'' }) },
+      ];
+      NPCS.forEach(n => {
+        list.push({ y: n.y, fn: () => drawHumanAvatar(ctx, n.x, n.y, AVATAR_MAP[n.avatarId], { walkPhase: n.phase, name: n.name, bubble: n.timer>180?n.bubble:'' }) });
+        list.push({ y: n.dy, fn: () => drawCallDuck(ctx, n.dx, n.dy, DUCK_MAP[n.duckId], { waddle: n.phase*1.2, dir: 1, scale: 0.95 }) });
+      });
+      list.sort((a,b) => a.y - b.y); list.forEach(item => item.fn());
+      drawParticles(ctx); ctx.restore();
+    }
+
+    function renderHome(t) {
+      const availW = decorateMode ? viewW - 335 : viewW - 24, availH = viewH - 120;
+      homeScale = Math.min(availW / HOME_W, availH / HOME_H, 1.15);
+      homeOffX = (availW - HOME_W * homeScale) / 2 + 12;
+      homeOffY = (viewH - HOME_H * homeScale) / 2 + 12;
+
+      ctx.fillStyle = state.home.lighting === 'night' ? '#0f172a' : state.home.lighting === 'sunset' ? '#432818' : '#3b2f2f';
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      ctx.save(); ctx.translate(homeOffX, homeOffY); ctx.scale(homeScale, homeScale);
+      ctx.save(); ctx.beginPath(); ctx.roundRect(0, 0, HOME_W, HOME_H, 26); ctx.clip();
+
+      const wallColors = { cream: '#FFF7E8', mint: '#E6F7F0', sakura: '#FFEBF1', wood: '#F0DEC8' };
+      ctx.fillStyle = wallColors[state.home.wall] || '#FFF7E8'; ctx.fillRect(0, 0, HOME_W, 330);
+      ctx.fillStyle = 'rgba(255,255,255,0.28)'; for (let wx=0;wx<HOME_W;wx+=48) ctx.fillRect(wx,0,22,330);
+      ctx.fillStyle = 'rgba(214,180,140,0.22)'; ctx.fillRect(0,240,HOME_W,90);
+      ctx.fillStyle = '#D4A373'; ctx.fillRect(0,322,HOME_W,12);
+
+      const wx = 410, wy = 58, ww = 280, wh = 175, skyGrad = ctx.createLinearGradient(wx,wy,wx,wy+wh);
+      if (state.home.lighting === 'day') { skyGrad.addColorStop(0,'#7DD3FC'); skyGrad.addColorStop(1,'#E0F2FE'); }
+      else if (state.home.lighting === 'sunset') { skyGrad.addColorStop(0,'#FB7185'); skyGrad.addColorStop(0.55,'#FDBA74'); skyGrad.addColorStop(1,'#FEF08A'); }
+      else { skyGrad.addColorStop(0,'#0F172A'); skyGrad.addColorStop(1,'#312E81'); }
+      ctx.fillStyle = skyGrad; ctx.beginPath(); ctx.roundRect(wx,wy,ww,wh,[28,28,8,8]); ctx.fill();
+
+      if (state.home.lighting === 'night') {
+        ctx.fillStyle = '#FEF08A'; ctx.beginPath(); ctx.arc(wx+220,wy+46,18,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        for (let i=0;i<14;i++) { ctx.globalAlpha = 0.5+Math.sin(t*3+i)*0.4; ctx.beginPath(); ctx.arc(wx+24+((i*57)%230), wy+22+((i*31)%110), 2, 0, Math.PI*2); ctx.fill(); }
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.82)'; const cx = wx+((t*14)%(ww+60))-30;
+        ctx.beginPath(); ctx.arc(cx,wy+58,18,0,Math.PI*2); ctx.arc(cx+18,wy+52,22,0,Math.PI*2); ctx.arc(cx+38,wy+58,16,0,Math.PI*2); ctx.fill();
+      }
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 8; ctx.beginPath(); ctx.roundRect(wx,wy,ww,wh,[28,28,8,8]); ctx.stroke();
+      ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(wx+ww/2,wy); ctx.lineTo(wx+ww/2,wy+wh); ctx.moveTo(wx,wy+wh/2); ctx.lineTo(wx+ww,wy+wh/2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,241,242,0.85)';
+      ctx.beginPath(); ctx.roundRect(wx-22,wy-6,36,wh+18,10); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(wx+ww-14,wy-6,36,wh+18,10); ctx.fill();
+
+      const fl = state.home.floor;
+      if (fl === 'honey') {
+        ctx.fillStyle = '#E5B887'; ctx.fillRect(0,334,HOME_W,HOME_H-334);
+        ctx.strokeStyle = 'rgba(146,94,46,0.18)'; ctx.lineWidth = 2;
+        for (let fy=365;fy<HOME_H;fy+=34) { ctx.beginPath(); ctx.moveTo(0,fy); ctx.lineTo(HOME_W,fy); ctx.stroke(); }
+      } else if (fl === 'checker') {
+        for (let fy=334;fy<HOME_H;fy+=48) for (let fx=0;fx<HOME_W;fx+=48) { ctx.fillStyle=((Math.floor(fx/48)+Math.floor(fy/48))%2===0)?'#FFFDF9':'#E2E8F0'; ctx.fillRect(fx,fy,48,48); }
+      } else if (fl === 'carpet') { ctx.fillStyle = '#FDE8E8'; ctx.fillRect(0,334,HOME_W,HOME_H-334); }
+      else {
+        ctx.fillStyle = '#E0F2FE'; ctx.fillRect(0,334,HOME_W,HOME_H-334); ctx.strokeStyle = 'rgba(56,189,248,0.25)'; ctx.lineWidth = 1.5;
+        for (let fy=334;fy<HOME_H;fy+=44) { ctx.beginPath(); ctx.moveTo(0,fy); ctx.lineTo(HOME_W,fy); ctx.stroke(); }
+        for (let fx=0;fx<HOME_W;fx+=44) { ctx.beginPath(); ctx.moveTo(fx,334); ctx.lineTo(fx,HOME_H); ctx.stroke(); }
+      }
+
+      if (decorateMode) {
+        ctx.strokeStyle = 'rgba(99,102,241,0.16)'; ctx.lineWidth = 1;
+        for (let gx=0;gx<HOME_W;gx+=40) { ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,HOME_H); ctx.stroke(); }
+        for (let gy=0;gy<HOME_H;gy+=40) { ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(HOME_W,gy); ctx.stroke(); }
+      }
+
+      state.home.placements.forEach(p => {
+        const meta = FURN_MAP[p.id];
+        if (!meta || (meta.layer !== 'wall' && meta.layer !== 'floor')) return;
+        drawFurnitureItem(ctx, p.id, p.x, p.y, meta.w, meta.h, p.flip, p.scale, t);
+        if (decorateMode && selectedFurnUid === p.uid) drawSelectionBox(ctx, p, meta);
+      });
+
+      const renderables = [];
+      state.home.placements.forEach(p => {
+        const meta = FURN_MAP[p.id];
+        if (!meta || meta.layer === 'wall' || meta.layer === 'floor') return;
+        renderables.push({ y: p.y + (meta.h * p.scale) / 2, fn: () => { drawFurnitureItem(ctx, p.id, p.x, p.y, meta.w, meta.h, p.flip, p.scale, t); if (decorateMode && selectedFurnUid === p.uid) drawSelectionBox(ctx, p, meta); } });
+      });
+      renderables.push({ y: player.y + 22, fn: () => drawHumanAvatar(ctx, player.x, player.y, AVATAR_MAP[state.equippedAvatarId], { scale: 1.15, walkPhase: player.walkPhase, expr: player.expr, act: player.act, name: state.playerName, bubble: player.bubbleTimer>0?player.bubble:'' }) });
+      renderables.push({ y: duck.y + 14, fn: () => drawCallDuck(ctx, duck.x, duck.y, DUCK_MAP[state.equippedDuckId], { scale: 1.12, waddle: duck.waddle, dir: duck.dir, expr: duck.expr, act: duck.act, bubble: duck.bubbleTimer>0?duck.bubble:'' }) });
+      renderables.sort((a,b) => a.y - b.y); renderables.forEach(r => r.fn());
+
+      if (state.home.lighting === 'day') {
+        ctx.fillStyle = 'rgba(255,251,220,0.14)'; ctx.beginPath(); ctx.moveTo(wx,wy+wh); ctx.lineTo(wx+ww,wy+wh); ctx.lineTo(wx+ww+90,560); ctx.lineTo(wx-70,560); ctx.closePath(); ctx.fill();
+      } else if (state.home.lighting === 'sunset') { ctx.fillStyle = 'rgba(251,146,60,0.14)'; ctx.fillRect(0,0,HOME_W,HOME_H); }
+      else { ctx.fillStyle = 'rgba(15,23,42,0.34)'; ctx.fillRect(0,0,HOME_W,HOME_H); }
+
+      if (state.home.starsOn) {
+        for (let i=0;i<28;i++) {
+          ctx.fillStyle = i%2===0 ? 'rgba(253,224,71,0.85)' : 'rgba(192,132,252,0.85)';
+          ctx.beginPath(); ctx.arc((i*97+t*12)%HOME_W, (i*53)%340, 2.5+Math.sin(t*4+i)*1.2, 0, Math.PI*2); ctx.fill();
+        }
+      }
+      drawParticles(ctx); ctx.restore();
+      ctx.strokeStyle = '#FDE68A'; ctx.lineWidth = 5; ctx.beginPath(); ctx.roundRect(0,0,HOME_W,HOME_H,26); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawSelectionBox(ctx, p, meta) {
+      ctx.save(); ctx.strokeStyle = '#4F46E5'; ctx.lineWidth = 2.5; ctx.setLineDash([6,4]);
+      const bw = meta.w * p.scale + 12, bh = meta.h * p.scale + 12;
+      ctx.strokeRect(p.x - bw/2, p.y - bh/2, bw, bh); ctx.setLineDash([]); ctx.restore();
+    }
+
+    function drawParticles(ctx) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.x += p.vx; p.y += p.vy; p.life--;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = Math.min(1, p.life / 25); ctx.font = `${p.size}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(p.text, p.x, p.y); ctx.restore();
+      }
+    }
+    const keys = {};
+    window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+    window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+    function update() {
+      const speed = state.scene === 'home' ? 4.2 : 4.6;
+      let dx = 0, dy = 0;
+      if (keys['w'] || keys['arrowup']) dy -= 1;
+      if (keys['s'] || keys['arrowdown']) dy += 1;
+      if (keys['a'] || keys['arrowleft']) dx -= 1;
+      if (keys['d'] || keys['arrowright']) dx += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        player.x += (dx / len) * speed; player.y += (dy / len) * speed;
+        player.tx = player.x; player.ty = player.y; player.moving = true;
+        if (player.act === 'sit' || player.act === 'sleep') player.act = 'idle';
+      } else {
+        const dist = Math.hypot(player.tx - player.x, player.ty - player.y);
+        if (dist > 4) { player.x += ((player.tx - player.x) / dist) * speed; player.y += ((player.ty - player.y) / dist) * speed; player.moving = true; }
+        else player.moving = false;
+      }
+
+      if (state.scene === 'home') {
+        player.x = Math.max(60, Math.min(HOME_W - 60, player.x));
+        player.y = Math.max(350, Math.min(HOME_H - 45, player.y));
+      } else {
+        player.x = Math.max(50, Math.min(WORLD_W - 50, player.x));
+        player.y = Math.max(120, Math.min(WORLD_H - 50, player.y));
+      }
+      if (player.moving) player.walkPhase += 0.24;
+
+      const ftx = duck.act === 'nap' ? duck.tx : player.x + 54;
+      const fty = duck.act === 'nap' ? duck.ty : player.y + 18;
+      const dDist = Math.hypot(ftx - duck.x, fty - duck.y);
+      if (dDist > 12 && duck.act !== 'nap') {
+        duck.x += ((ftx - duck.x) / dDist) * 3.8; duck.y += ((fty - duck.y) / dDist) * 3.8;
+        duck.dir = (ftx - duck.x) >= 0 ? 1 : -1; duck.waddle += 0.28; duck.moving = true;
+      } else duck.moving = false;
+
+      if (player.bubbleTimer > 0) player.bubbleTimer--;
+      if (duck.bubbleTimer > 0) duck.bubbleTimer--;
+      if (player.actTimer > 0) { player.actTimer--; if (player.actTimer === 0 && player.act !== 'sit' && player.act !== 'sleep') player.act = 'idle'; }
+      if (duck.actTimer > 0) { duck.actTimer--; if (duck.actTimer === 0 && duck.act !== 'nap') duck.act = 'idle'; }
+
+      if (state.scene === 'town') {
+        NPCS.forEach(n => {
+          n.timer = (n.timer + 1) % 360;
+          if (Math.hypot(n.tx - n.x, n.ty - n.y) < 8) { n.tx = 320 + Math.random() * 1160; n.ty = 460 + Math.random() * 480; }
+          else { const a = Math.atan2(n.ty - n.y, n.tx - n.x); n.x += Math.cos(a) * 1.1; n.y += Math.sin(a) * 1.1; n.dx += (n.x + 42 - n.dx) * 0.08; n.dy += (n.y + 14 - n.dy) * 0.08; n.phase += 0.14; }
+        });
+        TOWN_COINS.forEach(c => {
+          if (c.collected) { c.respawn--; if (c.respawn <= 0) { c.collected = false; c.x = 240 + Math.random() * 1320; c.y = 430 + Math.random() * 580; } return; }
+          if (Math.hypot(player.x - c.x, player.y - c.y) < 34 || Math.hypot(duck.x - c.x, duck.y - c.y) < 32) {
+            c.collected = true; c.respawn = 450; state.coins += 20;
+            playCoinSfx(); spawnParticles(c.x, c.y, 'coin', 5); updateHUD(); saveState();
+            showToast('🪙 捡到小镇金币 +20！');
+          }
+        });
+      }
+    }
+
+    function loop() {
+      const t = performance.now() / 1000;
+      update();
+      if (state.scene === 'town') renderTown(t); else renderHome(t);
+      requestAnimationFrame(loop);
+    }
+
+    function getHomeCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: (e.clientX - rect.left - homeOffX) / homeScale, y: (e.clientY - rect.top - homeOffY) / homeScale };
+    }
+
+    canvas.addEventListener('mousedown', e => {
+      if (state.scene === 'home') {
+        const pt = getHomeCoords(e);
+        if (pt.x < 0 || pt.x > HOME_W || pt.y < 0 || pt.y > HOME_H) return;
+        if (decorateMode) {
+          for (let i = state.home.placements.length - 1; i >= 0; i--) {
+            const p = state.home.placements[i], meta = FURN_MAP[p.id];
+            if (!meta) continue;
+            const hw = (meta.w * p.scale) / 2, hh = (meta.h * p.scale) / 2;
+            if (pt.x >= p.x - hw && pt.x <= p.x + hw && pt.y >= p.y - hh && pt.y <= p.y + hh) {
+              selectedFurnUid = p.uid; draggingFurnUid = p.uid; dragOffX = pt.x - p.x; dragOffY = pt.y - p.y;
+              playPopSfx(); updateSelectedFurnPanel(); return;
+            }
+          }
+          selectedFurnUid = null; updateSelectedFurnPanel(); return;
+        }
+        if (Math.hypot(pt.x - duck.x, pt.y - duck.y) < 38) { triggerCombo('combo_pet'); return; }
+        for (let i = state.home.placements.length - 1; i >= 0; i--) {
+          const p = state.home.placements[i], meta = FURN_MAP[p.id];
+          if (!meta || meta.interact === 'none') continue;
+          const hw = (meta.w * p.scale) / 2, hh = (meta.h * p.scale) / 2;
+          if (pt.x >= p.x - hw && pt.x <= p.x + hw && pt.y >= p.y - hh && pt.y <= p.y + hh) { interactWithFurniture(p, meta); return; }
+        }
+        player.tx = pt.x; player.ty = Math.max(350, pt.y);
+        if (player.act === 'sit' || player.act === 'sleep') player.act = 'idle';
+        if (duck.act === 'nap') duck.act = 'idle';
+        return;
+      }
+
+      const rect = canvas.getBoundingClientRect();
+      const wx = e.clientX - rect.left + camX, wy = e.clientY - rect.top + camY;
+      if (Math.hypot(wx - duck.x, wy - duck.y) < 36) { triggerCombo('combo_pet'); return; }
+      for (const b of BUILDINGS) {
+        if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) {
+          playPopSfx();
+          if (b.action === 'go_home') toggleScene('home');
+          else if (b.action === 'open_gacha') openGachaModal();
+          else if (b.action === 'open_wardrobe') openWardrobeModal();
+          else if (b.action === 'open_minigame') openMinigame();
+          else if (b.action === 'cafe_treat') {
+            state.coins += 30; state.bond += 2;
+            player.expr = 'love'; duck.expr = 'happy'; duck.act = 'hop'; duck.actTimer = 90;
+            player.bubble = '请鸭鸭吃草莓布丁！'; player.bubbleTimer = 140;
+            spawnParticles(duck.x, duck.y - 10, 'heart', 8); playCoinSfx(); updateHUD(); saveState();
+            showToast('☕ 甜品屋打卡奖励 +30金币，亲密度 +2！');
+          }
+          return;
+        }
+      }
+      player.tx = wx; player.ty = wy;
+    });
+
+    canvas.addEventListener('mousemove', e => {
+      if (!draggingFurnUid || !decorateMode || state.scene !== 'home') return;
+      const pt = getHomeCoords(e), p = state.home.placements.find(i => i.uid === draggingFurnUid);
+      if (!p) return;
+      const meta = FURN_MAP[p.id], snap = v => Math.round(v / 10) * 10;
+      p.x = Math.max(50, Math.min(HOME_W - 50, snap(pt.x - dragOffX)));
+      const minY = meta.layer === 'wall' ? 75 : 335, maxY = meta.layer === 'wall' ? 275 : HOME_H - 45;
+      p.y = Math.max(minY, Math.min(maxY, snap(pt.y - dragOffY)));
+    });
+    window.addEventListener('mouseup', () => { if (draggingFurnUid) { draggingFurnUid = null; saveState(); } });
+
+    function interactWithFurniture(p, meta) {
+      playPopSfx();
+      if (meta.interact === 'toggle_fire') { state.home.fireOn = !state.home.fireOn; showToast(state.home.fireOn ? '🔥 壁炉点燃啦，房间暖融融的！' : '熄灭了壁炉火光'); }
+      else if (meta.interact === 'toggle_lamp') { state.home.lampOn = !state.home.lampOn; showToast(state.home.lampOn ? '💡 暖黄氛围灯已开启！' : '氛围灯已关闭'); }
+      else if (meta.interact === 'toggle_stars') { state.home.starsOn = !state.home.starsOn; showToast(state.home.starsOn ? '🌌 星空投影仪开启，满屋星河！' : '已关闭星空投影'); }
+      else if (meta.interact === 'sit') { player.x = p.x; player.y = p.y + 10; player.tx = player.x; player.ty = player.y; player.act = 'sit'; player.expr = 'happy'; player.bubble = '在家躺平真舒服~'; player.bubbleTimer = 150; }
+      else if (meta.interact === 'sleep') { player.x = p.x - 16; player.y = p.y; player.tx = player.x; player.ty = player.y; duck.tx = p.x + 28; duck.ty = p.y + 10; duck.x = duck.tx; duck.y = duck.ty; triggerCombo('combo_nap'); }
+      else if (meta.interact === 'duck_nap') { duck.x = p.x; duck.y = p.y - 4; duck.tx = p.x; duck.ty = p.y - 4; duck.act = 'nap'; duck.expr = 'sleepy'; duck.bubble = '窝里好软好香~ Zzz'; duck.bubbleTimer = 160; spawnParticles(duck.x, duck.y - 16, 'zzz', 5); }
+      else if (meta.interact === 'duck_splash') { duck.x = p.x; duck.y = p.y - 6; duck.tx = p.x; duck.ty = p.y - 6; duck.act = 'flap'; duck.actTimer = 120; duck.expr = 'quack'; duck.bubble = '嘎嘎嘎！戏水最开心！'; duck.bubbleTimer = 150; playQuack(); spawnParticles(duck.x, duck.y - 10, 'splash', 10); }
+      else if (meta.interact === 'duck_play') { duck.act = 'spin'; duck.actTimer = 110; duck.expr = 'starry'; duck.bubble = '转圈圈啦！'; duck.bubbleTimer = 130; playQuack(); spawnParticles(duck.x, duck.y - 10, 'star', 8); }
+      else if (meta.interact === 'feed') { state.bond += 2; state.coins += 15; duck.expr = 'love'; duck.act = 'hop'; duck.actTimer = 90; duck.bubble = '好吃好吃！谢谢主人！'; duck.bubbleTimer = 140; playCoinSfx(); spawnParticles(duck.x, duck.y - 10, 'heart', 8); showToast('🌾 投喂柯尔鸭成功！亲密度 +2，金币 +15'); updateHUD(); }
+      else if (meta.interact === 'dance') triggerCombo('combo_dance');
+      else if (meta.interact === 'wardrobe') openWardrobeModal();
+      else if (meta.interact === 'minigame') openMinigame();
+      else { player.expr = 'happy'; player.bubble = '来一杯下午茶~'; player.bubbleTimer = 120; spawnParticles(p.x, p.y - 16, 'heart', 5); }
+      saveState();
+    }
+
+    let currentEmoteTab = 'combos';
+    function setEmoteTab(tab) {
+      currentEmoteTab = tab;
+      ['combos','humanExpr','humanAct','duckExpr','duckAct'].forEach(t => {
+        const el = document.getElementById('etab-' + t);
+        if (el) el.className = t === tab ? 'etab active' : 'etab';
+      });
+      renderEmoteButtons();
+    }
+    function renderEmoteButtons() {
+      const box = document.getElementById('emoteButtons'); box.innerHTML = '';
+      let items = currentEmoteTab === 'combos' ? CATALOG.actions.combos : currentEmoteTab === 'humanExpr' ? CATALOG.expressions.human : currentEmoteTab === 'humanAct' ? CATALOG.actions.human : currentEmoteTab === 'duckExpr' ? CATALOG.expressions.duck : CATALOG.actions.duck;
+      items.forEach(item => {
+        const btn = document.createElement('button');
+        btn.className = 'btn ebtn';
+        btn.innerHTML = `<span>${item.icon}</span><span>${item.label}</span>`;
+        btn.onclick = () => {
+          playPopSfx();
+          if (currentEmoteTab === 'combos') triggerCombo(item.id);
+          else if (currentEmoteTab === 'humanExpr') { player.expr = item.id; player.bubble = `${item.icon} ${item.label}！`; player.bubbleTimer = 110; spawnParticles(player.x, player.y - 24, item.id === 'love' ? 'heart' : 'star', 6); }
+          else if (currentEmoteTab === 'humanAct') { player.act = item.id; player.actTimer = (item.id === 'sit' || item.id === 'sleep') ? 0 : 140; if (item.id === 'pet') triggerCombo('combo_pet'); else spawnParticles(player.x, player.y - 20, item.id === 'dance' ? 'note' : 'star', 6); }
+          else if (currentEmoteTab === 'duckExpr') { duck.expr = item.id; duck.bubble = `${item.icon} 嘎嘎(${item.label})`; duck.bubbleTimer = 110; if (item.id === 'quack') playQuack(); spawnParticles(duck.x, duck.y - 16, item.id === 'love' ? 'heart' : 'star', 6); }
+          else if (currentEmoteTab === 'duckAct') { duck.act = item.id; duck.actTimer = item.id === 'nap' ? 0 : 140; if (item.id === 'flap' || item.id === 'hop') playQuack(); spawnParticles(duck.x, duck.y - 14, item.id === 'flap' ? 'feather' : item.id === 'dance' ? 'note' : 'star', 7); }
+        };
+        box.appendChild(btn);
+      });
+    }
+    function triggerCombo(id) {
+      if (id === 'combo_dance') { player.expr='starry'; player.act='dance'; player.actTimer=180; duck.expr='happy'; duck.act='dance'; duck.actTimer=180; player.bubble='🎶 一起摇摆吧！'; player.bubbleTimer=150; duck.bubble='🎵 嘎嘎摇摆舞！'; duck.bubbleTimer=150; playFanfare(); spawnParticles(player.x,player.y-20,'note',8); spawnParticles(duck.x,duck.y-14,'note',8); }
+      else if (id === 'combo_pet') { player.expr='love'; player.act='pet'; player.actTimer=120; duck.expr='love'; duck.act='nuzzle'; duck.actTimer=120; player.bubble='好乖的小鸭鸭~'; player.bubbleTimer=130; duck.bubble='贴贴主人最喜欢你！'; duck.bubbleTimer=130; state.bond+=1; state.coins+=5; playQuack(); spawnParticles(duck.x,duck.y-18,'heart',10); updateHUD(); saveState(); }
+      else if (id === 'combo_nap') { player.expr='sleepy'; player.act='sleep'; player.actTimer=0; duck.expr='sleepy'; duck.act='nap'; duck.actTimer=0; player.bubble='晚安小鸭鸭...'; player.bubbleTimer=140; duck.bubble='Zzz...'; duck.bubbleTimer=140; spawnParticles(player.x,player.y-24,'zzz',5); spawnParticles(duck.x,duck.y-16,'zzz',5); }
+      else if (id === 'combo_cheer') { player.expr='happy'; player.act='jump'; player.actTimer=130; duck.expr='quack'; duck.act='hop'; duck.actTimer=130; player.bubble='耶！太棒啦！'; player.bubbleTimer=130; duck.bubble='嘎嘎冲呀！'; duck.bubbleTimer=130; playFanfare(); spawnParticles(player.x,player.y-24,'confetti',10); spawnParticles(duck.x,duck.y-16,'star',8); }
+    }
+
+    function toggleScene(target = null) {
+      const next = target || (state.scene === 'town' ? 'home' : 'town');
+      state.scene = next; playPopSfx();
+      if (next === 'home') {
+        player.x = 550; player.y = 580; player.tx = 550; player.ty = 580;
+        duck.x = 610; duck.y = 595; duck.tx = 610; duck.ty = 595;
+        player.bubble = '带着鸭鸭回到温馨小家啦！'; player.bubbleTimer = 160;
+        duck.bubble = '嘎嘎！家里好暖和~'; duck.bubbleTimer = 160;
+        document.getElementById('hudSceneBadge').textContent = '🏡 温馨小家';
+        document.getElementById('btnSwitchSceneLabel').textContent = '返回小镇';
+        document.getElementById('btnDecorateMode').classList.remove('hidden');
+        showToast('🏡 已携带柯尔鸭回到温馨小家！点击「装修模式」可自由移动与购买家具');
+      } else {
+        decorateMode = false;
+        document.getElementById('decorateDrawer').classList.add('hidden');
+        document.getElementById('btnDecorateMode').classList.add('hidden');
+        player.x = 380; player.y = 435; player.tx = 380; player.ty = 435;
+        duck.x = 430; duck.y = 450; duck.tx = 430; duck.ty = 450;
+        document.getElementById('hudSceneBadge').textContent = '🌳 阳光小镇';
+        document.getElementById('btnSwitchSceneLabel').textContent = '携宠回家';
+        showToast('🌳 已带着柯尔鸭回到阳光小镇！');
+      }
+      saveState();
+    }
+
+    let currentFurnCat = '全部';
+    function toggleDecorateMode() {
+      if (state.scene !== 'home') return;
+      decorateMode = !decorateMode; playPopSfx();
+      document.getElementById('decorateDrawer').classList.toggle('hidden', !decorateMode);
+      document.getElementById('btnDecorateLabel').textContent = decorateMode ? '完成装修' : '装修模式';
+      selectedFurnUid = null; updateSelectedFurnPanel();
+      if (decorateMode) { renderFurnCatalog(); showToast('🛠️ 装修模式已开启：拖动家具改位置，或在右侧购买摆放新家具'); }
+      else { saveState(); showToast('✅ 装修布局已自动保存！'); }
+    }
+    function updateSelectedFurnPanel() {
+      const box = document.getElementById('selectedFurnControls');
+      const p = state.home.placements.find(i => i.uid === selectedFurnUid);
+      if (!p) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden'); document.getElementById('selFurnName').textContent = (FURN_MAP[p.id] || {}).name || p.id;
+    }
+    function flipSelectedFurn() { const p = state.home.placements.find(i => i.uid === selectedFurnUid); if (p) { p.flip = !p.flip; playPopSfx(); saveState(); } }
+    function scaleSelectedFurn(d) { const p = state.home.placements.find(i => i.uid === selectedFurnUid); if (p) { p.scale = Math.max(0.7, Math.min(1.5, Number((p.scale + d).toFixed(2)))); playPopSfx(); saveState(); } }
+    function bringFrontSelectedFurn() { const i = state.home.placements.findIndex(x => x.uid === selectedFurnUid); if (i >= 0) { const [it] = state.home.placements.splice(i, 1); state.home.placements.push(it); playPopSfx(); saveState(); } }
+    function removeSelectedFurn() { const i = state.home.placements.findIndex(x => x.uid === selectedFurnUid); if (i >= 0) { state.home.placements.splice(i, 1); selectedFurnUid = null; updateSelectedFurnPanel(); playPopSfx(); saveState(); showToast('📦 家具已收起至仓库'); } }
+    function resetHomeLayout() { state.home.placements = getDefaultHomePlacements(); selectedFurnUid = null; updateSelectedFurnPanel(); playPopSfx(); saveState(); showToast('🔄 已恢复温馨默认布局！'); }
+    function setHomeLighting(m) { state.home.lighting = m; playPopSfx(); saveState(); }
+    function setHomeWall(w) { state.home.wall = w; playPopSfx(); saveState(); }
+    function setHomeFloor(f) { state.home.floor = f; playPopSfx(); saveState(); }
+
+    function renderFurnCatalog() {
+      const cats = ['全部','客厅','卧室','鸭鸭专属','书房娱乐','绿植装饰'];
+      document.getElementById('furnCatTabs').innerHTML = cats.map(c => `<button onclick="currentFurnCat='${c}';renderFurnCatalog()" class="chip ${currentFurnCat===c?'active':''}" style="flex-shrink:0">${c}</button>`).join('');
+      const list = document.getElementById('furnCatalogList'); list.innerHTML = '';
+      FURNITURE_CATALOG.filter(f => currentFurnCat === '全部' || f.category === currentFurnCat).forEach(f => {
+        const owned = state.ownedFurniture.includes(f.id);
+        const row = document.createElement('div'); row.className = 'furn-row';
+        const thumb = document.createElement('canvas'); thumb.width = 52; thumb.height = 44; thumb.style.cssText = 'border-radius:8px;background:#fffbeb;border:1px solid #fde68a;flex-shrink:0';
+        drawFurnitureItem(thumb.getContext('2d'), f.id, 26, 24, f.w, f.h, false, Math.min(40/f.w, 34/f.h, 0.55), 0);
+        const info = document.createElement('div'); info.style.cssText = 'flex:1;min-width:0';
+        info.innerHTML = `<div style="font-weight:700;font-size:12px;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.name}</div><div style="font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.desc}</div>`;
+        const btn = document.createElement('button'); btn.className = 'btn';
+        btn.style.cssText = `flex-shrink:0;padding:5px 10px;border-radius:8px;color:#fff;font-size:11px;background:${owned?'#10b981':'#f59e0b'}`;
+        btn.textContent = owned ? '摆放' : `${f.price}🪙`;
+        btn.onclick = () => placeOrBuyFurniture(f);
+        row.appendChild(thumb); row.appendChild(info); row.appendChild(btn); list.appendChild(row);
+      });
+    }
+    function placeOrBuyFurniture(f) {
+      if (!state.ownedFurniture.includes(f.id)) {
+        if (state.coins < f.price) { showToast('🪙 金币不足！点左上角 +500 或玩接金币小游戏吧'); return; }
+        state.coins -= f.price; state.ownedFurniture.push(f.id); playCoinSfx();
+      } else playPopSfx();
+      const uid = 'f_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+      state.home.placements.push({ uid, id: f.id, x: 550, y: f.layer === 'wall' ? 165 : 490, flip: false, scale: 1.0 });
+      selectedFurnUid = uid; updateSelectedFurnPanel(); renderFurnCatalog(); updateHUD(); saveState();
+      showToast(`🏡 已摆放「${f.name}」，可直接在房间拖动位置！`);
+    }
+
+    let gachaPool = 'duck';
+    function openGachaModal() { document.getElementById('gachaModal').classList.remove('hidden'); updateGachaHeader(); }
+    function closeGachaModal() { document.getElementById('gachaModal').classList.add('hidden'); }
+    function setGachaPool(pool) {
+      gachaPool = pool;
+      document.getElementById('gpool-duck').style.cssText = pool === 'duck' ? 'background:#f59e0b;color:#fff' : 'background:#fff;border:1.5px solid #cbd5e1;color:#334155';
+      document.getElementById('gpool-avatar').style.cssText = pool === 'avatar' ? 'background:#6366f1;color:#fff' : 'background:#fff;border:1.5px solid #cbd5e1;color:#334155';
+      updateGachaHeader();
+    }
+    function updateGachaHeader() {
+      document.getElementById('gachaCoins').textContent = state.coins;
+      document.getElementById('gachaPity').textContent = state.pity;
+      document.getElementById('gachaPoolOwned').textContent = gachaPool === 'duck' ? state.ownedDucks.length : state.ownedAvatars.length;
+    }
+    function rollRarity(forceSR, forceSSR) {
+      if (forceSSR) return Math.random() < 0.25 ? 'UR' : 'SSR';
+      if (forceSR) { const r = Math.random(); return r < 0.08 ? 'UR' : r < 0.30 ? 'SSR' : 'SR'; }
+      const r = Math.random();
+      return r < 0.02 ? 'UR' : r < 0.09 ? 'SSR' : r < 0.25 ? 'SR' : r < 0.55 ? 'R' : 'N';
+    }
+    function doGacha(count) {
+      const cost = count === 10 ? GACHA_CFG.ten_cost : GACHA_CFG.single_cost;
+      if (state.coins < cost) { showToast('🪙 金币不足！点左上角 +500 或玩接金币赚金币吧'); return; }
+      state.coins -= cost;
+      const poolArr = gachaPool === 'duck' ? DUCK_SKINS : AVATAR_SKINS;
+      const ownedArr = gachaPool === 'duck' ? state.ownedDucks : state.ownedAvatars;
+      const results = []; let gotSR = false, totalRefund = 0;
+      for (let i = 0; i < count; i++) {
+        state.pity++;
+        const rarity = rollRarity(count === 10 && i === 9 && !gotSR, state.pity >= GACHA_CFG.pity_ssr_pulls);
+        if (rarity === 'SSR' || rarity === 'UR') state.pity = 0;
+        if (['SR','SSR','UR'].includes(rarity)) gotSR = true;
+        const cands = poolArr.filter(s => s.rarity === rarity);
+        const picked = cands[Math.floor(Math.random() * cands.length)] || poolArr[0];
+        const isNew = !ownedArr.includes(picked.id);
+        let refund = 0;
+        if (isNew) ownedArr.push(picked.id);
+        else { refund = GACHA_CFG.duplicate_refund[picked.rarity] || 15; state.coins += refund; totalRefund += refund; }
+        results.push({ skin: picked, isNew, refund, pool: gachaPool });
+      }
+      if (results.some(r => r.skin.rarity === 'SSR' || r.skin.rarity === 'UR')) playFanfare(); else playCoinSfx();
+      updateHUD(); updateGachaHeader(); saveState();
+      renderGachaResults(results, totalRefund);
+    }
+    function renderGachaResults(results, totalRefund) {
+      const area = document.getElementById('gachaResultArea');
+      area.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:10px;font-size:12px;font-weight:700;color:#475569"><span>🎉 抽出 ${results.length} 款皮肤（新解锁 ${results.filter(r=>r.isNew).length} 款）</span>${totalRefund>0?`<span style="color:#b45309">重复返还 +${totalRefund}🪙</span>`:''}</div><div id="gachaCardsGrid" class="grid-cards"></div>`;
+      const grid = document.getElementById('gachaCardsGrid');
+      results.forEach(item => {
+        const s = item.skin, card = document.createElement('div');
+        card.className = `skin-card rarity-${s.rarity}`;
+        card.innerHTML = `<div style="width:100%;display:flex;justify-content:space-between;font-size:10px;font-weight:800"><span>${s.rarity}</span><span>${item.isNew?'<span style="background:#f43f5e;color:#fff;padding:1px 6px;border-radius:999px">NEW</span>':`+${item.refund}🪙`}</span></div>`;
+        const c = document.createElement('canvas'); c.width = 84; c.height = 84;
+        if (item.pool === 'duck') drawCallDuck(c.getContext('2d'), 40, 52, s, { scale: 1.25, expr: 'starry' });
+        else drawHumanAvatar(c.getContext('2d'), 42, 54, s, { scale: 1.15, expr: 'starry' });
+        const t = document.createElement('div'); t.style.cssText = 'font-weight:800;font-size:12px;color:#1e293b'; t.textContent = s.name;
+        const sub = document.createElement('div'); sub.style.cssText = 'font-size:10px;opacity:0.8'; sub.textContent = s.theme;
+        const btn = document.createElement('button'); btn.className = 'btn'; btn.style.cssText = 'margin-top:4px;width:100%;padding:5px;border-radius:8px;background:#1e293b;color:#fff;font-size:11px'; btn.textContent = '立即穿戴';
+        btn.onclick = () => equipSkin(item.pool, s.id);
+        card.appendChild(c); card.appendChild(t); card.appendChild(sub); card.appendChild(btn); grid.appendChild(card);
+      });
+    }
+
+    let wardrobeTab = 'duck';
+    function openWardrobeModal() { document.getElementById('wardrobeModal').classList.remove('hidden'); populateThemeFilter(); renderWardrobeGrid(); }
+    function closeWardrobeModal() { document.getElementById('wardrobeModal').classList.add('hidden'); }
+    function setWardrobeTab(tab) {
+      wardrobeTab = tab;
+      document.getElementById('wtab-duck').style.cssText = tab === 'duck' ? 'background:#6366f1;color:#fff' : 'background:#fff;border:1.5px solid #cbd5e1;color:#334155';
+      document.getElementById('wtab-avatar').style.cssText = tab === 'avatar' ? 'background:#6366f1;color:#fff' : 'background:#fff;border:1.5px solid #cbd5e1;color:#334155';
+      populateThemeFilter(); renderWardrobeGrid();
+    }
+    function populateThemeFilter() {
+      const arr = wardrobeTab === 'duck' ? DUCK_SKINS : AVATAR_SKINS;
+      document.getElementById('wardrobeThemeFilter').innerHTML = '<option value="ALL">全部十大主题</option>' + [...new Set(arr.map(s => s.theme))].map(t => `<option value="${t}">${t}</option>`).join('');
+    }
+    function renderWardrobeGrid() {
+      const arr = wardrobeTab === 'duck' ? DUCK_SKINS : AVATAR_SKINS;
+      const ownedArr = wardrobeTab === 'duck' ? state.ownedDucks : state.ownedAvatars;
+      const eqId = wardrobeTab === 'duck' ? state.equippedDuckId : state.equippedAvatarId;
+      const tf = document.getElementById('wardrobeThemeFilter').value, rf = document.getElementById('wardrobeRarityFilter').value, of = document.getElementById('wardrobeOwnedFilter').value, q = document.getElementById('wardrobeSearch').value.trim();
+      const grid = document.getElementById('wardrobeGrid'); grid.innerHTML = '';
+      arr.filter(s => (tf==='ALL'||s.theme===tf) && (rf==='ALL'||s.rarity===rf) && (of==='ALL'||(of==='OWNED'?ownedArr.includes(s.id):!ownedArr.includes(s.id))) && (!q||s.name.includes(q)||s.theme.includes(q))).forEach(s => {
+        const isOwned = ownedArr.includes(s.id), isEq = eqId === s.id;
+        const card = document.createElement('div'); card.className = `skin-card rarity-${s.rarity} ${isOwned?'':'locked'}`;
+        card.innerHTML = `<div style="width:100%;display:flex;justify-content:space-between;font-size:10px;font-weight:800"><span>#${String(s.index).padStart(3,'0')} ${s.rarity}</span><span>${s.theme}</span></div>`;
+        const c = document.createElement('canvas'); c.width = 88; c.height = 84;
+        if (wardrobeTab === 'duck') drawCallDuck(c.getContext('2d'), 42, 52, s, { scale: 1.25, expr: 'happy' });
+        else drawHumanAvatar(c.getContext('2d'), 44, 54, s, { scale: 1.15, expr: 'happy' });
+        const t = document.createElement('div'); t.style.cssText = 'font-weight:800;font-size:12px;color:#1e293b'; t.textContent = s.name;
+        const btn = document.createElement('button'); btn.className = 'btn'; btn.style.cssText = 'margin-top:4px;width:100%;padding:5px;border-radius:8px;font-size:11px';
+        if (isEq) { btn.style.background = '#10b981'; btn.style.color = '#fff'; btn.textContent = '✓ 穿戴中'; }
+        else if (isOwned) { btn.style.background = '#6366f1'; btn.style.color = '#fff'; btn.textContent = '穿戴'; btn.onclick = () => { equipSkin(wardrobeTab, s.id); renderWardrobeGrid(); }; }
+        else { btn.style.background = '#cbd5e1'; btn.style.color = '#334155'; btn.textContent = '🔒 去扭蛋解锁'; btn.onclick = () => { closeWardrobeModal(); setGachaPool(wardrobeTab); openGachaModal(); }; }
+        card.appendChild(c); card.appendChild(t); card.appendChild(btn); grid.appendChild(card);
+      });
+    }
+    function equipSkin(pool, id) {
+      if (pool === 'duck') state.equippedDuckId = id; else state.equippedAvatarId = id;
+      playFanfare(); player.expr = 'starry'; duck.expr = 'starry';
+      spawnParticles(player.x, player.y - 20, 'star', 8); spawnParticles(duck.x, duck.y - 16, 'star', 8);
+      updateHUD(); saveState();
+      showToast(`✨ 已换上「${pool === 'duck' ? DUCK_MAP[id].name : AVATAR_MAP[id].name}」！`);
+    }
+
+    let mgRunning = false, mgRaf = null, mgDuckX = 260, mgScore = 0, mgEndTime = 0, mgItems = [];
+    const mgCanvas = document.getElementById('mgCanvas'), mgCtx = mgCanvas.getContext('2d');
+    mgCanvas.addEventListener('mousemove', e => { const r = mgCanvas.getBoundingClientRect(); mgDuckX = Math.max(36, Math.min(484, ((e.clientX - r.left) / r.width) * 520)); });
+    function openMinigame() { document.getElementById('minigameModal').classList.remove('hidden'); startMinigame(); }
+    function closeMinigame() { mgRunning = false; if (mgRaf) cancelAnimationFrame(mgRaf); document.getElementById('minigameModal').classList.add('hidden'); }
+    function startMinigame() { mgRunning = true; mgScore = 0; mgItems = []; mgEndTime = performance.now() + 25000; document.getElementById('mgScore').textContent = '0'; if (mgRaf) cancelAnimationFrame(mgRaf); mgLoop(); }
+    function mgLoop() {
+      if (!mgRunning) return;
+      const now = performance.now(), rem = Math.max(0, Math.ceil((mgEndTime - now) / 1000));
+      document.getElementById('mgTime').textContent = rem;
+      if (rem <= 0) { mgRunning = false; state.coins += mgScore; updateHUD(); saveState(); playFanfare(); showToast(`🎮 接金币结束！共获得 +${mgScore} 金币！`); return; }
+      if (Math.random() < 0.065) { const star = Math.random() < 0.22; mgItems.push({ x: 30 + Math.random() * 460, y: -12, vy: 2.8 + Math.random() * 2.2, val: star ? 30 : 10, star }); }
+      mgCtx.fillStyle = '#bae6fd'; mgCtx.fillRect(0, 0, 520, 360); mgCtx.fillStyle = '#86efac'; mgCtx.fillRect(0, 315, 520, 45);
+      for (let i = mgItems.length - 1; i >= 0; i--) {
+        const it = mgItems[i]; it.y += it.vy; mgCtx.font = it.star ? '24px sans-serif' : '20px sans-serif'; mgCtx.textAlign = 'center'; mgCtx.fillText(it.star ? '🌟' : '🪙', it.x, it.y);
+        if (Math.hypot(it.x - mgDuckX, it.y - 300) < 34) { mgScore += it.val; document.getElementById('mgScore').textContent = mgScore; playCoinSfx(); mgItems.splice(i, 1); }
+        else if (it.y > 370) mgItems.splice(i, 1);
+      }
+      drawCallDuck(mgCtx, mgDuckX, 305, DUCK_MAP[state.equippedDuckId], { scale: 1.25, waddle: now / 90, expr: 'happy' });
+      mgRaf = requestAnimationFrame(mgLoop);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox'); document.getElementById('toastText').textContent = msg;
+      box.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => box.classList.remove('show'), 2600);
+    }
+    function addDemoCoins() { state.coins += 500; playCoinSfx(); updateHUD(); updateGachaHeader(); saveState(); showToast('🪙 已领取 +500 试玩金币，快去十连抽皮肤吧！'); }
+    function updateHUD() {
+      document.getElementById('hudCoins').textContent = state.coins;
+      document.getElementById('hudBond').textContent = state.bond;
+      document.getElementById('hudDuckName').textContent = DUCK_MAP[state.equippedDuckId].name;
+      document.getElementById('hudCollectionCount').textContent = `${state.ownedDucks.length + state.ownedAvatars.length}/200`;
+      const hc = document.getElementById('hudAvatarCanvas'), hctx = hc.getContext('2d');
+      hctx.clearRect(0, 0, 44, 44); drawHumanAvatar(hctx, 22, 34, AVATAR_MAP[state.equippedAvatarId], { scale: 0.78, expr: 'happy' });
+    }
+
+    setEmoteTab('combos'); updateHUD(); loop();
+  </script>
+</body>
+</html>

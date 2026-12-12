@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { ALLOWED_EMOTES, getAvatarMeta, getDuckMeta } from '../constants/catalog';
+import { ALLOWED_EMOTES } from '../constants/catalog';
+import { getAnyDuckDisplay } from '../constants/catalogV2';
+import { SkinCanvasPreview } from './SkinCanvasPreview';
 import { useGameStore } from '../store/useGameStore';
 import { playSound } from '../utils/audio';
 import { copyTextSafely } from '../utils/platform';
@@ -111,8 +113,6 @@ export function FriendsModal() {
             ) : (
               <div className="space-y-2">
                 {pendingRequests.map((req) => {
-                  const av = getAvatarMeta(req.avatar_id);
-                  const dk = getDuckMeta(req.duck_id);
                   return (
                     <div
                       key={req.requestId}
@@ -121,8 +121,8 @@ export function FriendsModal() {
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="flex items-end shrink-0">
-                          <img src={av.asset} alt={av.label} className="w-10 h-10 object-contain" />
-                          <img src={dk.asset} alt={dk.label} className="w-8 h-8 object-contain -ml-2" />
+                          <SkinCanvasPreview pool="avatar" skinId={req.avatar_id} width={40} height={40} />
+                          <SkinCanvasPreview pool="duck" skinId={req.duck_id} width={32} height={32} className="-ml-2" />
                         </div>
                         <div className="min-w-0">
                           <div className="text-sm font-bold text-amber-950 truncate">{req.nickname}</div>
@@ -165,8 +165,7 @@ export function FriendsModal() {
             ) : (
               <div className="space-y-2">
                 {friends.map((friend) => {
-                  const av = getAvatarMeta(friend.avatar_id);
-                  const dk = getDuckMeta(friend.duck_id);
+                  const dk = getAnyDuckDisplay(friend.duck_id);
                   return (
                     <div
                       key={friend.id}
@@ -175,8 +174,8 @@ export function FriendsModal() {
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="flex items-end shrink-0">
-                          <img src={av.asset} alt={av.label} className="w-10 h-10 object-contain" />
-                          <img src={dk.asset} alt={dk.label} className="w-8 h-8 object-contain -ml-2" />
+                          <SkinCanvasPreview pool="avatar" skinId={friend.avatar_id} width={40} height={40} />
+                          <SkinCanvasPreview pool="duck" skinId={friend.duck_id} width={32} height={32} className="-ml-2" />
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">

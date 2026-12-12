@@ -9,6 +9,7 @@ import {
   SHOP_ITEMS,
 } from './constants.js';
 import {
+  adjustUserCoins,
   closeDatabase,
   createFriendRequest,
   createGuestUser,
@@ -51,6 +52,9 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     service: 'duck-town-game-server',
     version: '0.2.0',
+    v2Features: true,
+    engine3d: true,
+    catalogV2Version: '2.0.0',
     multiplatform: true,
     protocols: ['socket.io', 'ws'],
     dbPath: getDatabasePath(),
@@ -119,6 +123,20 @@ app.post('/api/user/pet-duck', (req, res) => {
     return;
   }
   const result = petOwnDuck(userId);
+  if (!result.ok) {
+    res.status(result.status).json({ ok: false, error: result.error });
+    return;
+  }
+  res.json({ ok: true, user: result.user });
+});
+
+app.post('/api/user/coins', (req, res) => {
+  const userId = String(req.body?.userId ?? '').trim();
+  if (!userId) {
+    res.status(400).json({ ok: false, error: '缺少 userId' });
+    return;
+  }
+  const result = adjustUserCoins(userId, Number(req.body?.delta ?? 0), Number(req.body?.moodDelta ?? 0));
   if (!result.ok) {
     res.status(result.status).json({ ok: false, error: result.error });
     return;

@@ -3,12 +3,28 @@ import {
   ALLOWED_EMOTES,
   DEFAULT_ROOM_ID,
   DEFAULT_SPAWN,
-  getDuckMeta,
   getZoneName,
   SHOP_ITEMS,
 } from '../constants/catalog';
+import {
+  AVATAR_SKIN_V2_MAP,
+  AVATAR_SKINS_V2,
+  createDefaultHomeState,
+  createInitialV2Save,
+  DUCK_SKIN_V2_MAP,
+  DUCK_SKINS_V2,
+  findV2ActionMeta,
+  FURNITURE_V2_MAP,
+  GACHA_CONFIG_V2,
+  getAnyDuckDisplay,
+  getDefaultHomePlacements,
+  HOME_HEIGHT,
+  HOME_WIDTH,
+  V2_SAVE_KEY,
+} from '../constants/catalogV2';
 import { gameEventBus } from '../game/eventBus';
 import {
+  apiAdjustCoins,
   apiBuyShopItem,
   apiCreateGuest,
   apiGetFriends,
@@ -24,15 +40,27 @@ import { socketClient } from '../net/socketClient';
 import type {
   Dir4,
   FriendItem,
+  GachaResultItem,
+  HomeFloor,
+  HomeLighting,
+  HomePlacement,
+  HomeState,
+  HomeWall,
   LeaderboardEntry,
   ModalType,
   PendingFriendRequest,
+  Pose3D,
   RemotePlayer,
+  SceneMode,
   ShopCategory,
+  SkinPoolType,
+  SkinRarity,
   UserProfile,
+  V2ActionKind,
+  V2SavePayload,
   WireDir,
 } from '../types/game';
-import { playSound, setAudioEnabled } from '../utils/audio';
+import { playFanfare, playSound, setAudioEnabled } from '../utils/audio';
 
 interface LocalPos {
   x: number;
@@ -68,6 +96,20 @@ interface GameStoreState {
   eyeCareMinutes: number | null;
   toast: ToastState | null;
 
+  // v2.0 State
+  sceneMode: SceneMode;
+  decorateMode: boolean;
+  selectedFurnUid: string | null;
+  bond: number;
+  gachaPity: number;
+  ownedDucks: string[];
+  ownedAvatars: string[];
+  ownedFurniture: string[];
+  home: HomeState;
+  lastGachaResults: GachaResultItem[];
+  lastGachaRefund: number;
+  activeV2ActionTab: V2ActionKind;
+
   bootstrap: () => Promise<void>;
   showToast: (message: string) => void;
   setActiveModal: (modal: ModalType, shopTab?: ShopCategory) => void;
@@ -78,13 +120,13 @@ interface GameStoreState {
   setEyeCareMinutes: (minutes: number) => void;
 
   setConnectionState: (connected: boolean, roomId?: string, onlineCount?: number) => void;
-  setLocalPos: (x: number, y: number, dir: Dir4, zone: string) => void;
+  setLocalPos: (x: number, y: number, dir: Dir4, zone: string, pose3d?: Pose3D) => void;
   setWalkTarget: (target: { x: number; y: number } | null) => void;
   walkToPoint: (x: number, y: number) => void;
   setRemoteSnapshot: (players: RemotePlayer[], roomId: string, onlineCount: number) => void;
   upsertRemotePlayer: (player: RemotePlayer, onlineCount?: number) => void;
   removeRemotePlayer: (userId: string, onlineCount?: number) => void;
-  updateRemotePlayerPos: (userId: string, x: number, y: number, dir: WireDir, zone?: string) => void;
+  updateRemotePlayerPos: (userId: string, x: number, y: number, dir: WireDir, zone?: string, pose3d?: Pose3D) => void;
   updateRemotePlayerProfile: (userId: string, nickname: string, avatarId: string, duckId: string) => void;
   setFriendsState: (friends: FriendItem[], pendingRequests: PendingFriendRequest[]) => void;
 
@@ -100,6 +142,32 @@ interface GameStoreState {
   buyItem: (itemId: string) => Promise<boolean>;
   submitMiniGameResult: (score: number) => Promise<{ rewardCoins: number; bestScore: number }>;
   refreshLeaderboard: () => Promise<void>;
+
+  // v2.0 Actions
+  setSceneMode: (mode: SceneMode) => void;
+  toggleDecorateMode: (force?: boolean) => void;
+  setSelectedFurnUid: (uid: string | null) => void;
+  setActiveV2ActionTab: (tab: V2ActionKind) => void;
+  adjustCoins: (delta: number, moodDelta?: number) => Promise<boolean>;
+  claimBonusCoins: (amount?: number) => Promise<void>;
+  triggerV2Action: (kind: V2ActionKind, id: string) => void;
+  pullGacha: (
+    pool: SkinPoolType,
+    count: 1 | 10
+  ) => Promise<{ ok: boolean; results: GachaResultItem[]; totalRefund: number }>;
+  equipV2Skin: (pool: SkinPoolType, skinId: string) => Promise<void>;
+  setHomeLighting: (lighting: HomeLighting) => void;
+  setHomeWall: (wall: HomeWall) => void;
+  setHomeFloor: (floor: HomeFloor) => void;
+  toggleHomeFlag: (flag: 'fireOn' | 'lampOn' | 'starsOn') => void;
+  moveHomePlacement: (uid: string, x: number, y: number) => void;
+  flipSelectedFurniture: () => void;
+  scaleSelectedFurniture: (delta: number) => void;
+  bringSelectedFurnitureFront: () => void;
+  removeSelectedFurniture: () => void;
+  resetHomeLayout: () => void;
+  buyOrPlaceFurniture: (furnId: string) => Promise<boolean>;
+  feedDuckInHome: () => Promise<void>;
 }
 
 const DEFAULT_LOCAL_USER: UserProfile = {
@@ -151,6 +219,75 @@ function persistLocalSnapshot(profileKey: string, user: UserProfile): void {
   }
 }
 
+function loadV2Save(): V2SavePayload | null {
+  try {
+    const raw = localStorage.getItem(V2_SAVE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<V2SavePayload>;
+    const defaults = createInitialV2Save();
+    const mergedHome: HomeState = {
+      ...createDefaultHomeState(),
+      ...(parsed.home || {}),
+    };
+    if (!Array.isArray(mergedHome.placements) || mergedHome.placements.length === 0) {
+      mergedHome.placements = getDefaultHomePlacements();
+    }
+    const ownedDucks = Array.isArray(parsed.ownedDucks)
+      ? Array.from(new Set(['duck_001', ...parsed.ownedDucks]))
+      : defaults.ownedDucks;
+    const ownedAvatars = Array.isArray(parsed.ownedAvatars)
+      ? Array.from(new Set(['avatar_001', ...parsed.ownedAvatars]))
+      : defaults.ownedAvatars;
+    const ownedFurniture = Array.isArray(parsed.ownedFurniture)
+      ? Array.from(new Set([...defaults.ownedFurniture, ...parsed.ownedFurniture]))
+      : defaults.ownedFurniture;
+    return {
+      ...defaults,
+      ...parsed,
+      ownedDucks,
+      ownedAvatars,
+      ownedFurniture,
+      home: mergedHome,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function persistV2SaveFromState(state: GameStoreState): void {
+  try {
+    const payload: V2SavePayload = {
+      playerName: state.user.nickname,
+      coins: state.user.coins,
+      bond: state.bond,
+      pity: state.gachaPity,
+      scene: state.sceneMode,
+      equippedDuckId: state.user.duck_id,
+      equippedAvatarId: state.user.avatar_id,
+      ownedDucks: state.ownedDucks,
+      ownedAvatars: state.ownedAvatars,
+      ownedFurniture: state.ownedFurniture,
+      home: state.home,
+    };
+    localStorage.setItem(V2_SAVE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage write error
+  }
+}
+
+function rollGachaRarity(forceSR: boolean, forceSSR: boolean): SkinRarity {
+  if (forceSSR) {
+    return Math.random() < 0.25 ? 'UR' : 'SSR';
+  }
+  if (forceSR) {
+    const r = Math.random();
+    return r < 0.08 ? 'UR' : r < 0.3 ? 'SSR' : 'SR';
+  }
+  const r = Math.random();
+  return r < 0.02 ? 'UR' : r < 0.09 ? 'SSR' : r < 0.25 ? 'SR' : r < 0.55 ? 'R' : 'N';
+}
+
+const initialV2 = createInitialV2Save();
 let toastSeq = 0;
 let toastClearTimer: number | null = null;
 
@@ -182,6 +319,20 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   eyeCareMinutes: null,
   toast: null,
 
+  // v2.0 State defaults
+  sceneMode: 'town',
+  decorateMode: false,
+  selectedFurnUid: null,
+  bond: initialV2.bond,
+  gachaPity: initialV2.pity,
+  ownedDucks: initialV2.ownedDucks,
+  ownedAvatars: initialV2.ownedAvatars,
+  ownedFurniture: initialV2.ownedFurniture,
+  home: initialV2.home,
+  lastGachaResults: [],
+  lastGachaRefund: 0,
+  activeV2ActionTab: 'combos',
+
   showToast: (message: string) => {
     toastSeq += 1;
     const id = toastSeq;
@@ -203,7 +354,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       selectedPlayerId: modal ? null : state.selectedPlayerId,
       toast: modal !== null && modal !== state.activeModal ? null : state.toast,
     }));
-    gameEventBus.emit('game:setInputLocked', { locked: modal !== null });
+    const locked = modal !== null || get().sceneMode === 'home';
+    gameEventBus.emit('game:setInputLocked', { locked });
     if (modal === 'minigame') {
       void get().refreshLeaderboard();
     }
@@ -235,9 +387,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       onlineCount: onlineCount ?? state.onlineCount,
     })),
 
-  setLocalPos: (x, y, dir, zone) => {
+  setLocalPos: (x, y, dir, zone, pose3d) => {
     set({ localPos: { x, y, dir, zone } });
-    socketClient.emitMove(x, y, dir);
+    socketClient.emitMove(x, y, dir, pose3d);
   },
 
   setWalkTarget: (target) => set({ walkTarget: target }),
@@ -259,7 +411,6 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set({ remotePlayers: nextMap, roomId, onlineCount });
     gameEventBus.emit('game:remoteSnapshot', { players: remoteList });
 
-    // Avoid initial spawn overlap with existing players in the room
     const cur = get().localPos;
     const tooClose = remoteList.some((r) => Math.hypot(r.x - cur.x, r.y - cur.y) < 120);
     if (tooClose) {
@@ -309,7 +460,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     gameEventBus.emit('game:remoteLeft', { userId });
   },
 
-  updateRemotePlayerPos: (userId, x, y, dir, zone) => {
+  updateRemotePlayerPos: (userId, x, y, dir, zone, pose3d) => {
     if (userId === get().user.id) return;
     set((state) => {
       const existing = state.remotePlayers[userId];
@@ -317,11 +468,18 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       return {
         remotePlayers: {
           ...state.remotePlayers,
-          [userId]: { ...existing, x, y, dir, zone: zone ?? getZoneName(x, y) },
+          [userId]: {
+            ...existing,
+            x,
+            y,
+            dir,
+            zone: zone ?? getZoneName(x, y),
+            ...(pose3d ?? {}),
+          },
         },
       };
     });
-    gameEventBus.emit('game:remoteMoved', { userId, x, y, dir, zone });
+    gameEventBus.emit('game:remoteMoved', { userId, x, y, dir, zone, ...(pose3d ?? {}) });
   },
 
   updateRemotePlayerProfile: (userId, nickname, avatarId, duckId) => {
@@ -388,11 +546,24 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       activeUser = loadOfflineFallback(profileKey);
     }
 
+    const savedV2 = loadV2Save();
+    if (savedV2) {
+      set({
+        bond: savedV2.bond,
+        gachaPity: savedV2.pity,
+        ownedDucks: savedV2.ownedDucks,
+        ownedAvatars: savedV2.ownedAvatars,
+        ownedFurniture: savedV2.ownedFurniture,
+        home: savedV2.home,
+      });
+    }
+
     set({
       initialized: true,
       offlineMode,
       user: activeUser,
     });
+    persistV2SaveFromState(get());
 
     gameEventBus.emit('game:localProfileUpdated', {
       nickname: activeUser.nickname,
@@ -459,6 +630,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
     persistLocalSnapshot(profileKey, updated);
     set({ user: updated });
+    persistV2SaveFromState(get());
 
     gameEventBus.emit('game:localProfileUpdated', {
       nickname: updated.nickname,
@@ -470,7 +642,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   switchDuck: async (duckId) => {
     const { user, serverUrl, profileKey, offlineMode } = get();
-    const duckMeta = getDuckMeta(duckId);
+    const duckMeta = getAnyDuckDisplay(duckId);
     let updated: UserProfile = { ...user, duck_id: duckMeta.id };
 
     if (!offlineMode) {
@@ -484,6 +656,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
     persistLocalSnapshot(profileKey, updated);
     set({ user: updated });
+    persistV2SaveFromState(get());
     playSound('quack');
     gameEventBus.emit('game:localProfileUpdated', {
       nickname: updated.nickname,
@@ -492,11 +665,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     });
     gameEventBus.emit('game:spawnParticles', { kind: 'sparkles' });
     socketClient.emitDuckChangeSkin(updated.duck_id);
-    get().showToast(`🦆 已切换为「${duckMeta.label}」柯尔鸭！`);
+    get().showToast(`🦆 已切换为「${duckMeta.label}」！`);
   },
 
   sendEmote: (emoteId) => {
-    const emote = ALLOWED_EMOTES.find((e) => e.id === emoteId);
+    const normalizedId = emoteId === 'heart' ? 'love' : emoteId;
+    const emote = ALLOWED_EMOTES.find((e) => e.id === normalizedId);
     if (!emote) return;
     playSound(emote.id === 'quack' ? 'quack' : 'click_pop');
     gameEventBus.emit('game:localEmote', { emoteId: emote.id, text: emote.text });
@@ -515,9 +689,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
     persistLocalSnapshot(profileKey, updated);
     set({ user: updated });
+    persistV2SaveFromState(get());
     playSound('quack');
     gameEventBus.emit('game:spawnParticles', { kind: 'hearts' });
-    gameEventBus.emit('game:localEmote', { emoteId: 'quack', text: '🦆 嘎嘎嘎~'  });
+    gameEventBus.emit('game:localEmote', { emoteId: 'quack', text: '🦆 嘎嘎嘎~' });
     get().showToast('❤️ 摸了摸自己的柯尔鸭，它开心地摇了摇尾巴！');
   },
 
@@ -580,7 +755,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       return;
     }
     playSound('click_pop');
-    set({ activeModal: null });
+    set({ activeModal: null, sceneMode: 'town', decorateMode: false, selectedFurnUid: null });
     gameEventBus.emit('game:setInputLocked', { locked: false });
     gameEventBus.emit('game:teleport', {
       x: res.x,
@@ -592,6 +767,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   teleportToPoint: (x, y, label) => {
     playSound('click_pop');
+    if (get().sceneMode !== 'town') {
+      set({ sceneMode: 'town', decorateMode: false, selectedFurnUid: null });
+      gameEventBus.emit('game:setInputLocked', { locked: get().activeModal !== null });
+    }
     gameEventBus.emit('game:teleport', { x, y, label });
     if (label) {
       get().showToast(`🚀 已快速前往：${label}`);
@@ -616,6 +795,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       };
       persistLocalSnapshot(profileKey, nextUser);
       set({ user: nextUser });
+      persistV2SaveFromState(get());
       playSound('feed_happy');
       gameEventBus.emit('game:spawnParticles', { kind: 'hearts' });
       get().showToast(`🛍️ 购买「${meta.name}」成功！柯尔鸭超开心~`);
@@ -626,6 +806,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       const res = await apiBuyShopItem(serverUrl, user.id, itemId);
       persistLocalSnapshot(profileKey, res.user);
       set({ user: res.user });
+      persistV2SaveFromState(get());
       playSound('feed_happy');
       gameEventBus.emit('game:spawnParticles', { kind: 'hearts' });
       get().showToast(`🛍️ 购买「${res.item.name}」成功！饱食度与心情提升啦~`);
@@ -660,6 +841,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           },
         ],
       });
+      persistV2SaveFromState(get());
       playSound('coin');
       get().showToast(`🏆 小游戏结束！得分 ${score}，获得 ${rewardCoins} 金币！`);
       return { rewardCoins, bestScore };
@@ -669,6 +851,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       const res = await apiSubmitMinigameScore(serverUrl, user.id, score);
       persistLocalSnapshot(profileKey, res.user);
       set({ user: res.user, leaderboard: res.leaderboard });
+      persistV2SaveFromState(get());
       playSound('coin');
       get().showToast(`🏆 小游戏完成！得分 ${res.score}，获得 ${res.rewardCoins} 金币！`);
       return { rewardCoins: res.rewardCoins, bestScore: res.bestScore };
@@ -688,5 +871,375 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     } catch {
       // Non-fatal
     }
+  },
+
+  // =========================================================================
+  // v2.0 Actions: Emotes/Actions, 200-Skin Gacha, Cozy Home Renovation
+  // =========================================================================
+
+  setSceneMode: (mode) => {
+    const prev = get().sceneMode;
+    if (prev === mode) return;
+    playSound('click_pop');
+    set({
+      sceneMode: mode,
+      decorateMode: mode === 'home' ? get().decorateMode : false,
+      selectedFurnUid: mode === 'home' ? get().selectedFurnUid : null,
+      selectedPlayerId: null,
+    });
+    gameEventBus.emit('game:setInputLocked', {
+      locked: mode === 'home' || get().activeModal !== null,
+    });
+    persistV2SaveFromState(get());
+    if (mode === 'home') {
+      get().showToast('🏡 已携带柯尔鸭回到温馨小家！点击「装修模式」可自由布置家具');
+    } else {
+      get().showToast('🌳 已带着柯尔鸭回到阳光小镇！');
+    }
+  },
+
+  toggleDecorateMode: (force) => {
+    const next = typeof force === 'boolean' ? force : !get().decorateMode;
+    playSound('click_pop');
+    set({
+      decorateMode: next,
+      selectedFurnUid: next ? get().selectedFurnUid : null,
+    });
+    if (next) {
+      get().showToast('🛋️ 装修模式已开启：拖动家具改位置，或从右侧购买摆放新家具');
+    }
+  },
+
+  setSelectedFurnUid: (uid) => set({ selectedFurnUid: uid }),
+
+  setActiveV2ActionTab: (tab) => set({ activeV2ActionTab: tab }),
+
+  adjustCoins: async (delta, moodDelta = 0) => {
+    const { serverUrl, profileKey, user, offlineMode } = get();
+    const intDelta = Math.trunc(delta);
+    if (user.coins + intDelta < 0) {
+      get().showToast('🪙 金币不足啦！去玩小游戏或点扭蛋体验金币领取吧');
+      return false;
+    }
+
+    if (offlineMode) {
+      const nextUser: UserProfile = {
+        ...user,
+        coins: user.coins + intDelta,
+        mood: Math.max(0, Math.min(100, user.mood + moodDelta)),
+      };
+      persistLocalSnapshot(profileKey, nextUser);
+      set({ user: nextUser });
+      persistV2SaveFromState(get());
+      return true;
+    }
+
+    try {
+      const updated = await apiAdjustCoins(serverUrl, user.id, intDelta, moodDelta);
+      persistLocalSnapshot(profileKey, updated);
+      set({ user: updated });
+      persistV2SaveFromState(get());
+      return true;
+    } catch (err) {
+      get().showToast(err instanceof Error ? err.message : '金币变更失败');
+      return false;
+    }
+  },
+
+  claimBonusCoins: async (amount = 500) => {
+    const ok = await get().adjustCoins(amount, 0);
+    if (ok) {
+      playSound('coin');
+      get().showToast(`🪙 领取了 ${amount} 体验金币，快去试试 200 款皮肤扭蛋吧！`);
+    }
+  },
+
+  triggerV2Action: (kind, id) => {
+    const meta = findV2ActionMeta(kind, id);
+    if (!meta) return;
+
+    if (kind === 'combos' && (id === 'combo_dance' || id === 'combo_cheer')) {
+      playFanfare();
+    } else if (
+      (kind === 'combos' && id === 'combo_pet') ||
+      (kind === 'duckExpr' && id === 'quack') ||
+      (kind === 'duckAct' && (id === 'flap' || id === 'hop'))
+    ) {
+      playSound('quack');
+    } else {
+      playSound('click_pop');
+    }
+
+    gameEventBus.emit('game:localV2Action', { kind, id });
+    socketClient.emitV2Action(kind, id);
+
+    if (kind === 'combos' && id === 'combo_pet') {
+      set((s) => ({ bond: s.bond + 1 }));
+      void get().adjustCoins(5, 2);
+      persistV2SaveFromState(get());
+    }
+  },
+
+  pullGacha: async (pool, count) => {
+    const cost = count === 10 ? GACHA_CONFIG_V2.ten_cost : GACHA_CONFIG_V2.single_cost;
+    const state = get();
+    if (state.user.coins < cost) {
+      get().showToast('🪙 金币不足！点击「+500 体验金币」或去游乐场赚金币吧');
+      return { ok: false, results: [], totalRefund: 0 };
+    }
+
+    const poolArr = pool === 'duck' ? DUCK_SKINS_V2 : AVATAR_SKINS_V2;
+    const ownedSet = new Set(pool === 'duck' ? state.ownedDucks : state.ownedAvatars);
+    let pity = state.gachaPity;
+    let gotSR = false;
+    let totalRefund = 0;
+    const results: GachaResultItem[] = [];
+
+    for (let i = 0; i < count; i += 1) {
+      pity += 1;
+      const forceSR = count === 10 && i === 9 && !gotSR;
+      const forceSSR = pity >= GACHA_CONFIG_V2.pity_ssr_pulls;
+      const rarity = rollGachaRarity(forceSR, forceSSR);
+      if (rarity === 'SSR' || rarity === 'UR') {
+        pity = 0;
+      }
+      if (rarity === 'SR' || rarity === 'SSR' || rarity === 'UR') {
+        gotSR = true;
+      }
+      const candidates = poolArr.filter((s) => s.rarity === rarity);
+      const picked = candidates[Math.floor(Math.random() * candidates.length)] ?? poolArr[0];
+      const isNew = !ownedSet.has(picked.id);
+      let refund = 0;
+      if (isNew) {
+        ownedSet.add(picked.id);
+      } else {
+        refund = GACHA_CONFIG_V2.duplicate_refund[picked.rarity] ?? 15;
+        totalRefund += refund;
+      }
+      results.push({ pool, skin: picked, isNew, refund });
+    }
+
+    const netDelta = -cost + totalRefund;
+    const coinOk = await get().adjustCoins(netDelta, 0);
+    if (!coinOk) {
+      return { ok: false, results: [], totalRefund: 0 };
+    }
+
+    const ownedList = Array.from(ownedSet);
+    set({
+      gachaPity: pity,
+      ownedDucks: pool === 'duck' ? ownedList : get().ownedDucks,
+      ownedAvatars: pool === 'avatar' ? ownedList : get().ownedAvatars,
+      lastGachaResults: results,
+      lastGachaRefund: totalRefund,
+    });
+    persistV2SaveFromState(get());
+
+    const hasHighRarity = results.some((r) => r.skin.rarity === 'SSR' || r.skin.rarity === 'UR');
+    if (hasHighRarity) {
+      playFanfare();
+    } else {
+      playSound('coin');
+    }
+
+    const newCount = results.filter((r) => r.isNew).length;
+    get().showToast(
+      `🎰 扭蛋完成！获得 ${newCount} 款新皮肤${totalRefund > 0 ? `，重复返还 +${totalRefund} 🪙` : ''}`
+    );
+    return { ok: true, results, totalRefund };
+  },
+
+  equipV2Skin: async (pool, skinId) => {
+    if (pool === 'duck') {
+      const skin = DUCK_SKIN_V2_MAP[skinId];
+      if (!skin) return;
+      if (!get().ownedDucks.includes(skinId) && skinId !== 'duck_001') {
+        get().showToast('🔒 尚未解锁该皮肤，先去金币扭蛋抽一发吧！');
+        return;
+      }
+      await get().switchDuck(skinId);
+      return;
+    }
+
+    const skin = AVATAR_SKIN_V2_MAP[skinId];
+    if (!skin) return;
+    if (!get().ownedAvatars.includes(skinId) && skinId !== 'avatar_001') {
+      get().showToast('🔒 尚未解锁该皮肤，先去金币扭蛋抽一发吧！');
+      return;
+    }
+    await get().updateProfile({ avatar_id: skinId });
+    playSound('coin');
+    gameEventBus.emit('game:spawnParticles', { kind: 'sparkles' });
+    get().showToast(`✨ 已穿戴人物皮肤「${skin.name}」！`);
+  },
+
+  setHomeLighting: (lighting) => {
+    playSound('click_pop');
+    set((s) => ({ home: { ...s.home, lighting } }));
+    persistV2SaveFromState(get());
+  },
+
+  setHomeWall: (wall) => {
+    playSound('click_pop');
+    set((s) => ({ home: { ...s.home, wall } }));
+    persistV2SaveFromState(get());
+  },
+
+  setHomeFloor: (floor) => {
+    playSound('click_pop');
+    set((s) => ({ home: { ...s.home, floor } }));
+    persistV2SaveFromState(get());
+  },
+
+  toggleHomeFlag: (flag) => {
+    playSound('click_pop');
+    const nextVal = !get().home[flag];
+    set((s) => ({ home: { ...s.home, [flag]: nextVal } }));
+    persistV2SaveFromState(get());
+    if (flag === 'fireOn') {
+      get().showToast(nextVal ? '🔥 壁炉点燃啦，房间暖融融的！' : '熄灭了壁炉火光');
+    } else if (flag === 'lampOn') {
+      get().showToast(nextVal ? '💡 暖黄氛围灯已开启！' : '氛围灯已关闭');
+    } else {
+      get().showToast(nextVal ? '🌌 星空投影仪开启，满屋星河！' : '已关闭星空投影');
+    }
+  },
+
+  moveHomePlacement: (uid, x, y) => {
+    const placements = get().home.placements;
+    const target = placements.find((p) => p.uid === uid);
+    if (!target) return;
+    const meta = FURNITURE_V2_MAP[target.id];
+    const snap = (v: number) => Math.round(v / 10) * 10;
+    const minY = meta?.layer === 'wall' ? 75 : 335;
+    const maxY = meta?.layer === 'wall' ? 275 : HOME_HEIGHT - 45;
+    const nx = Math.max(60, Math.min(HOME_WIDTH - 60, snap(x)));
+    const ny = Math.max(minY, Math.min(maxY, snap(y)));
+    set((s) => ({
+      home: {
+        ...s.home,
+        placements: s.home.placements.map((p) => (p.uid === uid ? { ...p, x: nx, y: ny } : p)),
+      },
+    }));
+    persistV2SaveFromState(get());
+  },
+
+  flipSelectedFurniture: () => {
+    const uid = get().selectedFurnUid;
+    if (!uid) return;
+    playSound('click_pop');
+    set((s) => ({
+      home: {
+        ...s.home,
+        placements: s.home.placements.map((p) => (p.uid === uid ? { ...p, flip: !p.flip } : p)),
+      },
+    }));
+    persistV2SaveFromState(get());
+  },
+
+  scaleSelectedFurniture: (delta) => {
+    const uid = get().selectedFurnUid;
+    if (!uid) return;
+    playSound('click_pop');
+    set((s) => ({
+      home: {
+        ...s.home,
+        placements: s.home.placements.map((p) =>
+          p.uid === uid
+            ? { ...p, scale: Number(Math.max(0.65, Math.min(1.5, p.scale + delta)).toFixed(2)) }
+            : p
+        ),
+      },
+    }));
+    persistV2SaveFromState(get());
+  },
+
+  bringSelectedFurnitureFront: () => {
+    const uid = get().selectedFurnUid;
+    if (!uid) return;
+    playSound('click_pop');
+    set((s) => {
+      const idx = s.home.placements.findIndex((p) => p.uid === uid);
+      if (idx < 0) return s;
+      const next = [...s.home.placements];
+      const [item] = next.splice(idx, 1);
+      next.push(item);
+      return { home: { ...s.home, placements: next } };
+    });
+    persistV2SaveFromState(get());
+  },
+
+  removeSelectedFurniture: () => {
+    const uid = get().selectedFurnUid;
+    if (!uid) return;
+    playSound('click_pop');
+    set((s) => ({
+      selectedFurnUid: null,
+      home: {
+        ...s.home,
+        placements: s.home.placements.filter((p) => p.uid !== uid),
+      },
+    }));
+    persistV2SaveFromState(get());
+    get().showToast('📦 已将家具收起至仓库');
+  },
+
+  resetHomeLayout: () => {
+    playSound('click_pop');
+    set((s) => ({
+      selectedFurnUid: null,
+      home: {
+        ...s.home,
+        placements: getDefaultHomePlacements(),
+      },
+    }));
+    persistV2SaveFromState(get());
+    get().showToast('🔄 已重置为默认温馨布局！');
+  },
+
+  buyOrPlaceFurniture: async (furnId) => {
+    const meta = FURNITURE_V2_MAP[furnId];
+    if (!meta) return false;
+    const owned = get().ownedFurniture.includes(furnId);
+    if (!owned) {
+      if (meta.price > 0) {
+        const paid = await get().adjustCoins(-meta.price, 0);
+        if (!paid) return false;
+      }
+      set((s) => ({
+        ownedFurniture: Array.from(new Set([...s.ownedFurniture, furnId])),
+      }));
+      playSound('coin');
+    } else {
+      playSound('click_pop');
+    }
+
+    const uid = `f_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+    const newItem: HomePlacement = {
+      uid,
+      id: furnId,
+      x: 550,
+      y: meta.layer === 'wall' ? 140 : 480,
+      flip: false,
+      scale: 1.0,
+    };
+    set((s) => ({
+      selectedFurnUid: uid,
+      home: {
+        ...s.home,
+        placements: [...s.home.placements, newItem],
+      },
+    }));
+    persistV2SaveFromState(get());
+    get().showToast(`🪑 已将「${meta.name}」摆放到房间中，可拖拽调整位置`);
+    return true;
+  },
+
+  feedDuckInHome: async () => {
+    set((s) => ({ bond: s.bond + 2 }));
+    await get().adjustCoins(15, 5);
+    playSound('coin');
+    persistV2SaveFromState(get());
+    get().showToast('🌾 投喂柯尔鸭成功！亲密度 +2，金币 +15');
   },
 }));

@@ -13,7 +13,15 @@ export interface UserProfile {
   created_at?: string;
 }
 
-export interface RemotePlayer {
+export interface Pose3D {
+  yaw?: number;
+  speed?: number;
+  duckX?: number;
+  duckZ?: number;
+  duckYaw?: number;
+}
+
+export interface RemotePlayer extends Pose3D {
   userId: string;
   friendCode?: string;
   nickname: string;
@@ -90,7 +98,112 @@ export interface LeaderboardEntry {
   best_score: number;
 }
 
-export type ModalType = 'avatar' | 'duck' | 'friends' | 'shop' | 'minigame' | 'help' | null;
+export type ModalType =
+  | 'avatar'
+  | 'duck'
+  | 'friends'
+  | 'shop'
+  | 'minigame'
+  | 'help'
+  | 'gacha'
+  | 'wardrobe_v2'
+  | null;
+
+export type SceneMode = 'town' | 'home';
+export type V2ActionKind = 'combos' | 'humanExpr' | 'humanAct' | 'duckExpr' | 'duckAct';
+export type SkinRarity = 'N' | 'R' | 'SR' | 'SSR' | 'UR';
+export type SkinPoolType = 'duck' | 'avatar';
+
+export interface V2DuckSkin {
+  id: string;
+  index: number;
+  name: string;
+  theme: string;
+  rarity: SkinRarity;
+  body: string;
+  accent: string;
+  beak: string;
+  hat: string;
+  pattern: string;
+  aura: string;
+}
+
+export interface V2AvatarSkin {
+  id: string;
+  index: number;
+  name: string;
+  theme: string;
+  rarity: SkinRarity;
+  skin: string;
+  hair: string;
+  top: string;
+  bottom: string;
+  hairStyle: string;
+  hat: string;
+  aura: string;
+}
+
+export interface V2FurnitureItem {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  w: number;
+  h: number;
+  interact: string;
+  desc: string;
+  layer?: 'wall' | 'floor' | string;
+}
+
+export interface V2EmoteOption {
+  id: string;
+  label: string;
+  icon: string;
+}
+
+export type HomeLighting = 'day' | 'sunset' | 'night';
+export type HomeWall = 'cream' | 'mint' | 'sakura' | 'wood';
+export type HomeFloor = 'honey' | 'checker' | 'carpet' | 'tile';
+
+export interface HomePlacement {
+  uid: string;
+  id: string;
+  x: number;
+  y: number;
+  flip: boolean;
+  scale: number;
+}
+
+export interface HomeState {
+  lighting: HomeLighting;
+  wall: HomeWall;
+  floor: HomeFloor;
+  fireOn: boolean;
+  lampOn: boolean;
+  starsOn: boolean;
+  placements: HomePlacement[];
+}
+
+export interface GachaResultItem {
+  pool: SkinPoolType;
+  skin: V2DuckSkin | V2AvatarSkin;
+  isNew: boolean;
+  refund: number;
+}
+
+export interface V2SavePayload {
+  playerName?: string;
+  coins?: number;
+  bond: number;
+  pity: number;
+  scene: SceneMode;
+  equippedDuckId: string;
+  equippedAvatarId: string;
+  ownedDucks: string[];
+  ownedAvatars: string[];
+  ownedFurniture: string[];
+  home: HomeState;
+}
 
 export interface ElectronConfig {
   isElectron: boolean;

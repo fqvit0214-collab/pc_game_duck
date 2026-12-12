@@ -802,6 +802,68 @@ async function runCategoryD() {
     });
   }
 
+  // v2.0 REST & SQLite checks (6 scenarios)
+  await runScenario(cat, 'v2.0 GET /api/health reports v2Features=true & catalogV2Version=2.0.0', async () => {
+    const r = await fetchJson('/api/health');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.version, '0.2.0');
+    assert.equal(r.body.v2Features, true);
+    assert.equal(r.body.catalogV2Version, '2.0.0');
+    assert.equal(r.body.engine3d, true);
+  });
+  await runScenario(cat, 'v2.0 PATCH /api/user/profile persists 200-skin IDs (avatar_042, duck_088)', async () => {
+    const u = users[0];
+    const r = await fetchJson('/api/user/profile', {
+      method: 'PATCH',
+      body: JSON.stringify({ userId: u.id, avatar_id: 'avatar_042', duck_id: 'duck_088' }),
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.user.avatar_id, 'avatar_042');
+    assert.equal(r.body.user.duck_id, 'duck_088');
+    const getR = await fetchJson(`/api/user/${encodeURIComponent(u.id)}`);
+    assert.equal(getR.status, 200);
+    assert.equal(getR.body.user.avatar_id, 'avatar_042');
+    assert.equal(getR.body.user.duck_id, 'duck_088');
+  });
+  await runScenario(cat, 'v2.0 POST /api/user/coins adds +500 coins and persists', async () => {
+    const u = users[0];
+    const before = (await fetchJson(`/api/user/${encodeURIComponent(u.id)}`)).body.user.coins;
+    const r = await fetchJson('/api/user/coins', {
+      method: 'POST',
+      body: JSON.stringify({ userId: u.id, delta: 500, moodDelta: 3 }),
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.user.coins, before + 500);
+  });
+  await runScenario(cat, 'v2.0 POST /api/user/coins deducts -120 coins cleanly', async () => {
+    const u = users[0];
+    const before = (await fetchJson(`/api/user/${encodeURIComponent(u.id)}`)).body.user.coins;
+    const r = await fetchJson('/api/user/coins', {
+      method: 'POST',
+      body: JSON.stringify({ userId: u.id, delta: -120 }),
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.user.coins, before - 120);
+  });
+  await runScenario(cat, 'v2.0 POST /api/user/coins rejects insufficient balance with 400', async () => {
+    const u = users[0];
+    const r = await fetchJson('/api/user/coins', {
+      method: 'POST',
+      body: JSON.stringify({ userId: u.id, delta: -1999 }),
+    });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.ok, false);
+  });
+  await runScenario(cat, 'v2.0 POST /api/user/coins rejects out-of-range delta with 400', async () => {
+    const u = users[0];
+    const r = await fetchJson('/api/user/coins', {
+      method: 'POST',
+      body: JSON.stringify({ userId: u.id, delta: 5000 }),
+    });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.ok, false);
+  });
+
   console.log(`PASS [Category D]: ${stats.categories[cat].passed}/${stats.categories[cat].total} scenarios passed.`);
   return users;
 }
@@ -1103,6 +1165,38 @@ async function runCategoryC() {
       });
     }
 
+    // v2.0 player:v2Action cross-protocol whitelist sync & child-safety rejection (7 scenarios)
+    const v2ActionSamples = [
+      { kind: 'combos', id: 'combo_dance' },
+      { kind: 'humanExpr', id: 'starry' },
+      { kind: 'humanAct', id: 'jump' },
+      { kind: 'duckExpr', id: 'quack' },
+      { kind: 'duckAct', id: 'spin' },
+    ];
+    for (const act of v2ActionSamples) {
+      await runScenario(cat, `v2.0 player:v2Action sync Socket.IO -> Socket.IO & /ws (${act.kind}:${act.id})`, async () => {
+        const pSioB = waitForSioEvent(sioB, 'player:v2Action', (p) => p.userId === uSioA.id && p.kind === act.kind && p.id === act.id);
+        const pWsA = wsA.waitForEvent('player:v2Action', (p) => p.userId === uSioA.id && p.kind === act.kind && p.id === act.id);
+        const ack = await emitSioAck(sioA, 'player:v2Action', act);
+        assert.equal(ack.ok, true);
+        await Promise.all([pSioB, pWsA]);
+      });
+    }
+    await runScenario(cat, 'v2.0 player:v2Action rejects free-text/non-whitelist payload (EMOTE_NOT_ALLOWED)', async () => {
+      const ack1 = await emitSioAck(sioA, 'player:v2Action', { kind: 'humanExpr', id: 'hello_free_chat' });
+      assert.equal(ack1.ok, false);
+      assert.equal(ack1.code, 'EMOTE_NOT_ALLOWED');
+      const ack2 = await wsA.sendAck('player:v2Action', { kind: 'invalidKind', id: 'combo_dance' });
+      assert.equal(ack2.ok, false);
+      assert.equal(ack2.code, 'EMOTE_NOT_ALLOWED');
+    });
+    await runScenario(cat, 'v2.0 /ws player:v2Action syncs to Socket.IO (combos:combo_pet)', async () => {
+      const pSioA = waitForSioEvent(sioA, 'player:v2Action', (p) => p.userId === uWsA.id && p.kind === 'combos' && p.id === 'combo_pet');
+      const ack = await wsA.sendAck('player:v2Action', { kind: 'combos', id: 'combo_pet' });
+      assert.equal(ack.ok, true);
+      await pSioA;
+    });
+
     // Disconnect cleanup broadcast + multi-room isolation
     await runScenario(cat, 'Native /ws B disconnect broadcasts player:left to Socket.IO A', async () => {
       const leftP = waitForSioEvent(sioA, 'player:left', (p) => p.userId === uWsB.id);
@@ -1137,6 +1231,7 @@ async function runCategoryC() {
       });
     }
     wsC.close();
+
   } finally {
     sioA.disconnect();
     sioB.disconnect();
@@ -1292,8 +1387,21 @@ async function runCategoryB() {
       const screenPt = await cdpA.eval(`window.__DUCK_TOWN_SCENE__.worldToScreen(${targetWorldX}, ${targetWorldY})`);
 
       // Keep click inside safe central map area avoiding HUD corners
-      const safeScreenX = Math.max(310, Math.min(970, screenPt.clientX));
-      const safeScreenY = Math.max(130, Math.min(540, screenPt.clientY));
+      const clampX = Math.max(310, Math.min(970, screenPt.clientX));
+      const clampY = Math.max(130, Math.min(540, screenPt.clientY));
+      // 3D perspective: ensure the click lands on the WebGL canvas, not on HUD overlays
+      const hitPt = await cdpA.eval(`(() => {
+        for (let dy = 0; dy <= 300; dy += 12) {
+          for (const yy of [${clampY} - dy, ${clampY} + dy]) {
+            if (yy < 120 || yy > 620) continue;
+            const el = document.elementFromPoint(${clampX}, yy);
+            if (el && el.tagName === "CANVAS") return { x: ${clampX}, y: yy };
+          }
+        }
+        return { x: ${clampX}, y: ${clampY} };
+      })()`);
+      const safeScreenX = hitPt.x;
+      const safeScreenY = hitPt.y;
 
       await runScenario(cat, `Real mouse click-to-walk #${i + 1} (${step.label}) starts walking`, async () => {
         await cdpA.mouseClick(safeScreenX, safeScreenY);
@@ -1484,7 +1592,7 @@ async function runCategoryB() {
     // Wait for any earlier emote cooldown to clear before dual-emote tests
     await waitFor(
       async () => (await cdpA.eval(`document.querySelector('[data-testid="emote-bar"]')?.getAttribute('data-cooling')`)) === 'false',
-      2500,
+      6000,
       80,
       'emote cooldown ready'
     );
@@ -1517,10 +1625,13 @@ async function runCategoryB() {
     await runScenario(cat, 'Emote cooldown clears after 1.5s and emote-love auto-completes cleanly', async () => {
       await waitFor(
         async () => (await cdpA.eval(`document.querySelector('[data-testid="emote-bar"]')?.getAttribute('data-cooling')`)) === 'false',
-        2500,
+        6000,
         80,
         'cooldown cleared'
-      );
+      ).catch(async (err) => {
+        const diag = await cdpA.eval(`({ vis: document.visibilityState, cooling: document.querySelector('[data-testid="emote-bar"]')?.getAttribute('data-cooling') })`);
+        throw new Error(`${err.message} diag=${JSON.stringify(diag)}`);
+      });
       await cdpA.clickTestId('emote-love');
       await waitFor(async () => {
         const st = await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()');
@@ -1663,6 +1774,267 @@ async function runCategoryB() {
       await cdpA.screenshot('10_help_modal.png');
       await cdpA.clickTestId('btn-help-ok');
       await waitFor(async () => await cdpA.eval(`!document.querySelector('[data-testid="modal-help"]')`), 3000, 80, 'help closed');
+    });
+
+    // === v2.0 FULL REAL-CLIENT CDP E2E: 5-TAB EMOTES, 200-SKIN GACHA, 200-SKIN WARDROBE, COZY HOME RENOVATION (18 scenarios) ===
+    const v2TabsToTest = [
+      { tab: 'combos', actionId: 'combo_dance', label: '双人联动' },
+      { tab: 'humanExpr', actionId: 'starry', label: '人物表情' },
+      { tab: 'humanAct', actionId: 'jump', label: '人物动作' },
+      { tab: 'duckExpr', actionId: 'quack', label: '鸭鸭表情' },
+      { tab: 'duckAct', actionId: 'spin', label: '鸭鸭动作' },
+    ];
+    for (const item of v2TabsToTest) {
+      await runScenario(cat, `v2.0 5-tab emote bar triggers ${item.tab}:${item.actionId} & syncs to ClientB`, async () => {
+        await cdpA.clickTestId(`v2-tab-${item.tab}`);
+        await sleep(90);
+        await cdpA.clickTestId(`v2-action-${item.tab}-${item.actionId}`);
+        await waitFor(async () => {
+          const stA = await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()');
+          return stA.localLastV2Action?.kind === item.tab && stA.localLastV2Action?.id === item.actionId;
+        }, 2000, 60, `local v2 action ${item.tab}:${item.actionId}`);
+        await waitFor(async () => {
+          const stB = await cdpB.eval('window.__DUCK_TOWN_SCENE__.getState()');
+          return stB.remotePlayers.some((rp) => rp.activeEmoteId === `${item.tab}:${item.actionId}`);
+        }, 2500, 60, `remote v2 action ${item.tab}:${item.actionId}`);
+      });
+    }
+    await runScenario(cat, 'v2.0 capture 12_v2_emote_bar.png', async () => {
+      await cdpA.clickTestId('v2-tab-combos');
+      await sleep(120);
+      await cdpA.clickTestId('v2-action-combos-combo_dance');
+      await sleep(220);
+      await cdpA.screenshot('12_v2_emote_bar.png');
+    });
+
+    await runScenario(cat, 'v2.0 Gacha modal opens, switches dual 100-skin pools, claims bonus coins', async () => {
+      await cdpA.clickTestId('btn-open-gacha');
+      await waitFor(async () => await cdpA.eval(`Boolean(document.querySelector('[data-testid="modal-gacha"]'))`), 3000, 80, 'gacha modal');
+      await cdpA.clickTestId('gacha-pool-avatar');
+      await sleep(80);
+      await cdpA.clickTestId('gacha-pool-duck');
+      await sleep(80);
+      const coinsBefore = Number(await cdpA.getText('hud-coins'));
+      await cdpA.clickTestId('btn-gacha-bonus');
+      await waitFor(async () => Number(await cdpA.getText('hud-coins')) >= coinsBefore + 500, 3000, 80, 'bonus coins');
+    });
+
+    await runScenario(cat, 'v2.0 Gacha single pull (-50 coins) updates pity & renders card', async () => {
+      const coinsBefore = Number(await cdpA.getText('hud-coins'));
+      await cdpA.clickTestId('btn-gacha-single');
+      await waitFor(async () => await cdpA.eval(`Boolean(document.querySelector('[data-testid="gacha-card-0"]'))`), 3000, 80, 'gacha card 0');
+      const coinsAfter = Number(await cdpA.getText('hud-coins'));
+      assert.ok(coinsAfter <= coinsBefore - 50 + 150, `Unexpected coins after single pull: ${coinsBefore} -> ${coinsAfter}`);
+    });
+
+    let equippedGachaDuckId = '';
+    await runScenario(cat, 'v2.0 Gacha 10-pull returns 10 cards with SR+ guarantee, equips skin & captures 13_v2_gacha_modal.png', async () => {
+      await cdpA.clickTestId('btn-gacha-ten');
+      await waitFor(async () => await cdpA.eval(`document.querySelectorAll('[data-testid^="gacha-card-"]').length === 10`), 4000, 80, '10 gacha cards');
+      const rarities = await cdpA.eval(`Array.from(document.querySelectorAll('[data-testid^="gacha-card-"]')).map((el) => (el.querySelector('span')?.textContent || '').trim())`);
+      assert.equal(rarities.length, 10);
+      assert.ok(rarities.some((txt) => /\b(SR|SSR|UR)\b/.test(txt)), 'Ten-pull must guarantee at least one SR+ skin');
+      equippedGachaDuckId = await cdpA.eval(`(() => {
+        const btn = document.querySelector('[data-testid^="btn-gacha-equip-"]');
+        if (!btn) return '';
+        const tid = btn.getAttribute('data-testid') || '';
+        btn.click();
+        return tid.replace('btn-gacha-equip-', '');
+      })()`);
+      assert.match(equippedGachaDuckId, /^duck_\d{3}$/);
+      await waitFor(async () => (await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState().localDuckKey')) === equippedGachaDuckId, 3000, 80, 'equipped v2 duck');
+      await sleep(220);
+      await cdpA.screenshot('13_v2_gacha_modal.png');
+      await cdpA.clickTestId('close-modal');
+      await waitFor(async () => await cdpA.eval(`!document.querySelector('[data-testid="modal-gacha"]')`), 3000, 80, 'gacha closed');
+    });
+
+    await runScenario(cat, 'v2.0 200-skin Wardrobe modal filters by pool/theme/rarity/owned/search & captures 14_v2_wardrobe_200.png', async () => {
+      await cdpA.clickTestId('btn-open-wardrobe');
+      await waitFor(async () => await cdpA.eval(`Boolean(document.querySelector('[data-testid="modal-wardrobe-v2"]'))`), 3000, 80, 'wardrobe modal');
+      const duckCountText = await cdpA.getText('wardrobe-count');
+      assert.ok(duckCountText.includes('匹配 100 款'), `Expected 100 ducks, got: ${duckCountText}`);
+      await cdpA.clickTestId('wardrobe-tab-avatar');
+      await sleep(100);
+      const avatarCountText = await cdpA.getText('wardrobe-count');
+      assert.ok(avatarCountText.includes('匹配 100 款'), `Expected 100 avatars, got: ${avatarCountText}`);
+      await cdpA.clickTestId('wardrobe-tab-duck');
+      await sleep(100);
+
+      // Filter by rarity = UR
+      await cdpA.eval(`(() => {
+        const sel = document.querySelector('[data-testid="wardrobe-filter-rarity"]');
+        sel.value = 'UR';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await sleep(100);
+      const urText = await cdpA.getText('wardrobe-count');
+      assert.ok(!urText.includes('匹配 100 款') && !urText.includes('匹配 0 款'), `Unexpected UR count: ${urText}`);
+
+      // Reset rarity, filter owned only
+      await cdpA.eval(`(() => {
+        const r = document.querySelector('[data-testid="wardrobe-filter-rarity"]');
+        r.value = '全部';
+        r.dispatchEvent(new Event('change', { bubbles: true }));
+        const o = document.querySelector('[data-testid="wardrobe-filter-owned"]');
+        o.value = 'owned';
+        o.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await sleep(100);
+      const ownedText = await cdpA.getText('wardrobe-count');
+      assert.ok(!ownedText.includes('匹配 0 款'), `Expected >= 1 owned duck, got: ${ownedText}`);
+
+      // Reset owned filter and capture screenshot
+      await cdpA.eval(`(() => {
+        const o = document.querySelector('[data-testid="wardrobe-filter-owned"]');
+        o.value = 'all';
+        o.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await sleep(180);
+      await cdpA.screenshot('14_v2_wardrobe_200.png');
+      await cdpA.clickTestId('close-modal');
+      await waitFor(async () => await cdpA.eval(`!document.querySelector('[data-testid="modal-wardrobe-v2"]')`), 3000, 80, 'wardrobe closed');
+    });
+
+    await runScenario(cat, 'v2.0 Enter Cozy Home keeps current skins & loads 12 default furniture items', async () => {
+      await cdpA.clickTestId('btn-toggle-home');
+      await waitFor(async () => await cdpA.eval(`Boolean(document.querySelector('[data-testid="home-scene-view"]'))`), 3000, 80, 'home scene');
+      const hs = await cdpA.eval('window.__DUCK_TOWN_HOME__.getState()');
+      assert.equal(hs.sceneMode, 'home');
+      assert.equal(hs.placementCount, 12);
+      assert.equal(hs.equippedDuckId, equippedGachaDuckId);
+    });
+
+    await runScenario(cat, 'v2.0 Cozy Home lighting/wall/floor & fireplace interaction work', async () => {
+      await cdpA.eval(`window.__DUCK_TOWN_HOME__.interactFurniture('f3')`);
+      await sleep(80);
+      let hs = await cdpA.eval('window.__DUCK_TOWN_HOME__.getState()');
+      assert.equal(hs.fireOn, false);
+      await cdpA.eval(`window.__DUCK_TOWN_HOME__.interactFurniture('f3')`);
+      await sleep(80);
+      hs = await cdpA.eval('window.__DUCK_TOWN_HOME__.getState()');
+      assert.equal(hs.fireOn, true);
+
+      await cdpA.clickTestId('btn-decorate-mode');
+      await waitFor(async () => await cdpA.eval(`Boolean(document.querySelector('[data-testid="decorate-drawer"]'))`), 3000, 80, 'decorate drawer');
+      await cdpA.clickTestId('home-light-sunset');
+      await cdpA.clickTestId('home-light-night');
+      await cdpA.clickTestId('home-wall-sakura');
+      await cdpA.clickTestId('home-floor-checker');
+      await sleep(100);
+      hs = await cdpA.eval('window.__DUCK_TOWN_HOME__.getState()');
+      assert.equal(hs.lighting, 'night');
+      assert.equal(hs.wall, 'sakura');
+      assert.equal(hs.floor, 'checker');
+    });
+
+    await runScenario(cat, 'v2.0 Cozy Home furniture drag-snap (10px), flip, scale, bring-front & buy/place new item', async () => {
+      await cdpA.eval(`window.__DUCK_TOWN_HOME__.selectFurniture('f4')`);
+      await sleep(80);
+      await cdpA.eval(`window.__DUCK_TOWN_HOME__.moveSelectedTo(483, 417)`);
+      await cdpA.clickTestId('btn-furn-flip');
+      await cdpA.clickTestId('btn-furn-scale-up');
+      await cdpA.clickTestId('btn-furn-front');
+      await sleep(100);
+      let hs = await cdpA.eval('window.__DUCK_TOWN_HOME__.getState()');
+      const sofa = hs.placements.find((x) => x.uid === 'f4');
+      assert.ok(sofa, 'Sofa f4 should exist');
+      assert.equal(sofa.x, 480);
+      assert.equal(sofa.y, 420);
+      assert.equal(sofa.flip, true);
+      assert.ok(sofa.scale > 1.0);
+      assert.equal(hs.placements[hs.placements.length - 1].uid, 'f4');
+
+      // Buy & place duck_pool (price 150)
+      await cdpA.clickTestId('furn-buy-place-duck_pool');
+      await waitFor(async () => (await cdpA.eval('window.__DUCK_TOWN_HOME__.getState().placementCount')) === 13, 3000, 80, '13 placements');
+      await sleep(220);
+      await cdpA.screenshot('15_v2_cozy_home_decorate.png');
+    });
+
+    await runScenario(cat, 'v2.0 Cozy Home state persists in localStorage duck_town_v2_save_v1 & reset/return works', async () => {
+      const saved = await cdpA.eval(`JSON.parse(localStorage.getItem('duck_town_v2_save_v1') || 'null')`);
+      assert.ok(saved && saved.home, 'duck_town_v2_save_v1 missing');
+      assert.equal(saved.home.wall, 'sakura');
+      assert.equal(saved.home.floor, 'checker');
+      assert.equal(saved.home.lighting, 'night');
+      assert.equal(saved.home.placements.length, 13);
+
+      await cdpA.clickTestId('btn-home-reset');
+      await sleep(100);
+      const afterReset = await cdpA.eval('window.__DUCK_TOWN_HOME__.getState()');
+      assert.equal(afterReset.placementCount, 12);
+
+      await cdpA.clickTestId('home-light-day');
+      await cdpA.clickTestId('btn-return-town');
+      await waitFor(async () => await cdpA.eval(`!document.querySelector('[data-testid="home-scene-view"]')`), 3000, 80, 'returned to town');
+    });
+
+    // === 3D UPGRADE VERIFICATION GATES (Three.js + 20 .glb + 360° Yaw + 3D Dual Choreography + Screenshots) ===
+    await runScenario(cat, '3D Gate: Three.js WebGL engine active & all 20 .glb models loaded (< 80,000 tris)', async () => {
+      await waitFor(async () => {
+        const st = await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()');
+        return st.engine === 'three-3d' && st.loadedGlbCount === 20 && st.triangles > 500;
+      }, 8000, 120, 'all 20 .glb loaded');
+      const st = await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()');
+      assert.equal(st.engine, 'three-3d');
+      assert.ok(st.webglContext === 'webgl2' || st.webglContext === 'webgl', `Unexpected WebGL context: ${st.webglContext}`);
+      assert.equal(st.loadedGlbCount, 20, `Expected 20 .glb loaded, got ${st.loadedGlbCount}`);
+      assert.equal(st.failedGlbIds.length, 0, `Failed .glb loads: ${JSON.stringify(st.failedGlbIds)}`);
+      assert.ok(st.triangles > 500 && st.triangles < 80000, `Triangle budget out of range: ${st.triangles}`);
+    });
+
+    await runScenario(cat, '3D Gate: All 5 core emote icons expose data-emote-id & capture 16_3d_plaza_overview.png', async () => {
+      await cdpA.clickTestId('teleport-plaza');
+      await sleep(320);
+      const ids = await cdpA.eval(`Array.from(document.querySelectorAll('[data-emote-id]')).map(el => el.getAttribute('data-emote-id'))`);
+      for (const req of ['wave', 'quack', 'love', 'game', 'shop']) {
+        assert.ok(ids.includes(req), `Missing data-emote-id=${req}`);
+      }
+      await cdpA.screenshot('16_3d_plaza_overview.png');
+    });
+
+    await runScenario(cat, '3D Gate: 360-degree smooth yaw turning when walking directly behind character', async () => {
+      const s0 = await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()');
+      await cdpA.eval(`window.__DUCK_TOWN_SCENE__.walkToWorld(${s0.localX}, ${s0.localY + 130})`);
+      await waitFor(async () => !(await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()')).isMoving, 4500, 80, 'face south');
+      const facingSouth = await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()');
+      assert.ok(Math.abs(facingSouth.localYaw) < 0.45, `Expected south yaw ~0, got ${facingSouth.localYaw}`);
+
+      await cdpA.eval(`window.__DUCK_TOWN_SCENE__.walkToWorld(${facingSouth.localX}, ${facingSouth.localY - 140})`);
+      await sleep(90);
+      const midTurn = await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()');
+      await waitFor(async () => !(await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()')).isMoving, 4500, 80, 'face north');
+      const facingNorth = await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()');
+      assert.ok(Math.abs(facingNorth.localYaw) > 2.6, `Expected north yaw ~PI, got ${facingNorth.localYaw}, mid=${midTurn.localYaw}`);
+    });
+
+    await runScenario(cat, '3D Gate: Camera zoom + dual-emote game choreography & capture 17_3d_dual_emote_choreo.png', async () => {
+      await waitFor(
+        async () => (await cdpA.eval(`document.querySelector('[data-testid="emote-bar"]')?.getAttribute('data-cooling')`)) === 'false',
+        6000,
+        80,
+        'emote cooldown ready for game'
+      );
+      await cdpA.eval('window.__DUCK_TOWN_SCENE__.setCameraZoom(0.85)');
+      await cdpA.clickTestId('emote-game');
+      await waitFor(async () => {
+        const st = await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()');
+        return st.localEmotePlaying === true && st.localActiveEmoteId === 'game';
+      }, 1500, 50, 'game 3d choreo');
+      await sleep(320);
+      await cdpA.screenshot('17_3d_dual_emote_choreo.png');
+      await cdpA.eval('window.__DUCK_TOWN_SCENE__.setCameraZoom(1.0)');
+    });
+
+    await runScenario(cat, '3D Gate: Commercial street buildings & Lotus pond 3D view capture 18_3d_pond_and_buildings.png', async () => {
+      await cdpA.clickTestId('teleport-street');
+      await sleep(350);
+      await cdpA.screenshot('18_3d_pond_and_buildings.png');
+      await cdpA.clickTestId('teleport-pond');
+      await sleep(350);
+      const stPond = await cdpA.eval('window.__DUCK_TOWN_SCENE__.getState()');
+      assert.equal(stPond.ready, true);
     });
 
     // Responsive iOS / Mobile Viewport Matrix via CDP Emulation (12 scenarios)
@@ -1912,6 +2284,66 @@ async function runCategoryE() {
       assert.ok(fs.existsSync(dir) && fs.readdirSync(dir).length > 0);
     });
   }
+
+  // v2.0 Catalog JSON & Pure Offline Preview HTML checks (4 scenarios)
+  await runScenario(cat, 'v2.0 skins_and_home_catalog_v2.json contains 100 ducks + 100 avatars + 24 furniture', () => {
+    const fp = path.join(ROOT, 'web-client', 'public', 'assets', 'skins_and_home_catalog_v2.json');
+    assert.equal(fs.existsSync(fp), true, `Missing v2 catalog: ${fp}`);
+    const catV2 = JSON.parse(fs.readFileSync(fp, 'utf8'));
+    assert.equal(catV2.version, '2.0.0');
+    assert.equal(catV2.duck_skins.length, 100);
+    assert.equal(catV2.avatar_skins.length, 100);
+    assert.equal(catV2.furniture_catalog.length, 24);
+  });
+  await runScenario(cat, 'v2.0 renderer-dist contains synced skins_and_home_catalog_v2.json', () => {
+    const fp = path.join(ROOT, 'electron-shell', 'renderer-dist', 'assets', 'skins_and_home_catalog_v2.json');
+    assert.equal(fs.existsSync(fp), true, `Missing synced v2 catalog: ${fp}`);
+    assert.ok(fs.statSync(fp).size > 50000);
+  });
+  await runScenario(cat, 'v2.0 03_可交互游戏界面预览.html exists, non-empty & pure offline (0 external CDNs)', () => {
+    const fp = path.join(ROOT, '03_可交互游戏界面预览.html');
+    assert.equal(fs.existsSync(fp), true, `Missing offline preview HTML: ${fp}`);
+    const html = fs.readFileSync(fp, 'utf8');
+    assert.ok(html.length > 100000, `Preview HTML unexpectedly small: ${html.length}`);
+    assert.ok(html.includes('duck_town_v2_save_v1'), 'Missing localStorage save key');
+    const externalRefs = html.match(/https?:\/\//g) || [];
+    assert.equal(externalRefs.length, 0, `Found external URLs in offline HTML: ${externalRefs.join(', ')}`);
+  });
+  await runScenario(cat, 'v2.0 TownScene supports 200-skin textures & Cozy Home building', () => {
+    const fp = path.join(ROOT, 'web-client', 'src', 'game', 'TownScene.ts');
+    const ts = fs.readFileSync(fp, 'utf8');
+    assert.ok(ts.includes('buildCozyHomeBuilding'));
+    assert.ok(ts.includes('ensureV2Texture'));
+    assert.ok(ts.includes('playV2Action'));
+  });
+
+  // 3D Upgrade Assets & Offline Demo Checks (3 scenarios)
+  await runScenario(cat, '3D Gate: 20 standardized .glb models exist in web-client/public & renderer-dist', () => {
+    const specs = JSON.parse(fs.readFileSync(path.join(ROOT, 'asset_specs.json'), 'utf8'));
+    const allIds = [...specs.ducks, ...specs.avatars, ...specs.buildings].map((x) => x.id);
+    assert.equal(allIds.length, 20);
+    for (const id of allIds) {
+      const pubFp = path.join(ROOT, 'web-client', 'public', 'assets', 'models', `${id}.glb`);
+      const distFp = path.join(ROOT, 'electron-shell', 'renderer-dist', 'assets', 'models', `${id}.glb`);
+      assert.equal(fs.existsSync(pubFp), true, `Missing public .glb: ${pubFp}`);
+      assert.equal(fs.existsSync(distFp), true, `Missing synced renderer-dist .glb: ${distFp}`);
+      const hdr = fs.readFileSync(pubFp).subarray(0, 4).toString('ascii');
+      assert.equal(hdr, 'glTF', `Invalid glTF magic in ${id}.glb`);
+    }
+  });
+  await runScenario(cat, '3D Gate: demo_3d_standalone.html exists & uses local vendor/three.module.js (0 external CDN)', () => {
+    const fp = path.join(ROOT, 'web-client', 'demo_3d_standalone.html');
+    assert.equal(fs.existsSync(fp), true, `Missing demo_3d_standalone.html`);
+    const html = fs.readFileSync(fp, 'utf8');
+    assert.ok(html.includes('three.module.js'), 'demo_3d_standalone.html should reference local three.module.js');
+    const ext = html.match(/https?:\/\//g) || [];
+    assert.equal(ext.length, 0, `External URLs in demo_3d_standalone.html: ${ext.join(', ')}`);
+  });
+  await runScenario(cat, '3D Gate: Town3DView replaces PhaserGame in App.tsx & exposes Three.js 3D world', () => {
+    const appSrc = fs.readFileSync(path.join(ROOT, 'web-client', 'src', 'App.tsx'), 'utf8');
+    assert.ok(appSrc.includes('Town3DView'), 'App.tsx should render Town3DView');
+    assert.equal(fs.existsSync(path.join(ROOT, 'web-client', 'src', 'game', 'Town3DView.tsx')), true);
+  });
 
   console.log(`PASS [Category E]: ${stats.categories[cat].passed}/${stats.categories[cat].total} scenarios passed.`);
 }

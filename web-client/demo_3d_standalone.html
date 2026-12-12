@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>鸭鸭小镇 3D (Duck Town 3D) — GPT-6.3 Astra 可玩预览版</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: "PingFang SC", "Microsoft YaHei", "Rounded Mplus 1c", sans-serif;
+      background: #cfefff;
+    }
+    #canvas-wrap { position: fixed; inset: 0; }
+
+    /* 顶部左侧玩家信息胶囊 */
+    .hud-top-left {
+      position: fixed; top: 16px; left: 16px; z-index: 20;
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(10px);
+      border: 2px solid #fff;
+      border-radius: 999px;
+      padding: 8px 18px 8px 10px;
+      box-shadow: 0 8px 24px rgba(56, 120, 170, 0.16);
+    }
+    .avatar-badge {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: linear-gradient(135deg, #ffeaa7, #fab1a0);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; box-shadow: inset 0 -2px 4px rgba(0,0,0,0.12);
+    }
+    .player-meta { display: flex; flex-direction: column; gap: 2px; }
+    .player-name { font-weight: 800; color: #2d3a4b; font-size: 15px; }
+    .player-sub { font-size: 12px; color: #637381; display: flex; gap: 10px; align-items: center; }
+    .coin-pill {
+      background: #fff5cc; color: #b7791f; font-weight: 800;
+      padding: 2px 8px; border-radius: 999px; border: 1px solid #f6d55c;
+    }
+
+    /* 顶部右侧功能按钮 */
+    .hud-top-right {
+      position: fixed; top: 16px; right: 16px; z-index: 20;
+      display: flex; gap: 10px;
+    }
+    .btn-pill {
+      border: 2px solid #fff; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      padding: 10px 16px; font-weight: 800; font-size: 14px; color: #2d3a4b;
+      cursor: pointer; display: flex; align-items: center; gap: 6px;
+      box-shadow: 0 6px 18px rgba(45, 90, 130, 0.14);
+      transition: transform 0.18s cubic-bezier(.34,1.56,.64,1), background 0.15s;
+    }
+    .btn-pill:hover { transform: translateY(-2px) scale(1.04); background: #fff; }
+    .btn-pill:active { transform: scale(0.95); }
+
+    /* 顶部中央区域提示 */
+    .zone-banner {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(8px);
+      border: 2px solid #fff; border-radius: 999px;
+      padding: 7px 18px; font-size: 13px; font-weight: 700; color: #3b556e;
+      box-shadow: 0 6px 18px rgba(45, 90, 130, 0.12);
+    }
+
+    /* 左下角 5 个灵动双人联动互动图标 */
+    .emote-dock {
+      position: fixed; bottom: 20px; left: 20px; z-index: 25;
+      display: flex; gap: 12px; align-items: flex-end;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(12px);
+      border: 2px solid rgba(255,255,255,0.95);
+      border-radius: 28px;
+      padding: 10px 14px;
+      box-shadow: 0 12px 30px rgba(40, 100, 150, 0.18);
+    }
+    .emote-btn {
+      position: relative;
+      width: 64px; height: 64px; border-radius: 20px; border: 2px solid #fff;
+      background: linear-gradient(180deg, #ffffff 0%, #f1f8ff 100%);
+      cursor: pointer; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px;
+      box-shadow: 0 6px 14px rgba(40, 100, 150, 0.14);
+      animation: floatIdle 2.8s ease-in-out infinite;
+      transition: transform 0.2s cubic-bezier(.34,1.56,.64,1), box-shadow 0.2s;
+    }
+    .emote-btn:nth-child(2) { animation-delay: 0.3s; }
+    .emote-btn:nth-child(3) { animation-delay: 0.6s; }
+    .emote-btn:nth-child(4) { animation-delay: 0.9s; }
+    .emote-btn:nth-child(5) { animation-delay: 1.2s; }
+    .emote-btn:hover {
+      animation-play-state: paused;
+      transform: translateY(-8px) scale(1.12);
+      box-shadow: 0 12px 22px rgba(255, 145, 77, 0.32);
+      background: linear-gradient(180deg, #fffdf5 0%, #ffecc7 100%);
+    }
+    .emote-btn:active { transform: scale(0.92); }
+    .emote-btn.active {
+      border-color: #ff9f43;
+      box-shadow: 0 0 0 4px rgba(255, 159, 67, 0.35);
+    }
+    .emote-emoji { font-size: 26px; line-height: 1; }
+    .emote-label { font-size: 11px; font-weight: 800; color: #3c5064; }
+    @keyframes floatIdle {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    /* 右下角操作提示 */
+    .controls-hint {
+      position: fixed; bottom: 20px; right: 20px; z-index: 20;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(8px);
+      border: 2px solid #fff; border-radius: 18px;
+      padding: 10px 14px; font-size: 12px; color: #43576b; line-height: 1.6;
+      box-shadow: 0 8px 20px rgba(45, 90, 130, 0.12);
+    }
+
+    /* 3D 头顶浮动气泡 */
+    #bubble-layer { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
+    .speech-bubble {
+      position: absolute; transform: translate(-50%, -100%);
+      background: #fff; color: #2d3a4b; font-weight: 800; font-size: 13px;
+      padding: 6px 12px; border-radius: 999px;
+      border: 2px solid #ffd166;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.14);
+      white-space: nowrap; transition: opacity 0.25s;
+    }
+
+    /* 换装 / 柯尔鸭工坊弹窗 */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 40;
+      background: rgba(30, 55, 80, 0.35); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: min(680px, 92vw); max-height: 84vh; overflow-y: auto;
+      background: #fffdf8; border: 3px solid #fff; border-radius: 28px;
+      padding: 22px 24px; box-shadow: 0 20px 60px rgba(20, 50, 80, 0.28);
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;
+    }
+    .modal-title { font-size: 20px; font-weight: 900; color: #2d3a4b; }
+    .close-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: none;
+      background: #f1f5f9; font-size: 18px; cursor: pointer; font-weight: 800;
+    }
+    .section-title { font-size: 14px; font-weight: 800; color: #5c7085; margin: 14px 0 8px; }
+    .grid-picker {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px;
+    }
+    .pick-card {
+      border: 2px solid #e6eef6; border-radius: 16px; background: #fff;
+      padding: 10px 8px; text-align: center; cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .pick-card:hover { transform: translateY(-2px); border-color: #74b9ff; }
+    .pick-card.selected { border-color: #ff9f43; background: #fff8eb; }
+    .swatch {
+      width: 30px; height: 30px; border-radius: 50%; margin: 0 auto 6px;
+      border: 2px solid rgba(0,0,0,0.12);
+    }
+    .pick-name { font-size: 12px; font-weight: 800; color: #2d3a4b; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="bubble-layer"></div>
+
+  <div class="hud-top-left">
+    <div class="avatar-badge">🦆</div>
+    <div class="player-meta">
+      <div class="player-name" id="hud-name">小乐 & 经典纯白鸭</div>
+      <div class="player-sub">
+        <span class="coin-pill">🪙 260 金币</span>
+        <span>好友码: <b>842916</b></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="zone-banner" id="zone-banner">📍 中央喷泉广场 · 3D 自由漫游</div>
+
+  <div class="hud-top-right">
+    <button class="btn-pill" id="btn-wardrobe">🎨 换装与10种柯尔鸭</button>
+    <button class="btn-pill" id="btn-teleport">🤝 传送到好友身边</button>
+  </div>
+
+  <div class="emote-dock" aria-label="双人联动表情栏">
+    <button class="emote-btn" data-emote-id="wave" title="小朋友招手 + 柯尔鸭跑前转圈扑翅">
+      <span class="emote-emoji">👋</span><span class="emote-label">打招呼</span>
+    </button>
+    <button class="emote-btn" data-emote-id="quack" title="小朋友拍手 + 柯尔鸭连跳3下嘎嘎叫">
+      <span class="emote-emoji">🦆</span><span class="emote-label">嘎嘎叫</span>
+    </button>
+    <button class="emote-btn" data-emote-id="heart" title="小朋友拥抱 + 柯尔鸭贴脚蹭蹭">
+      <span class="emote-emoji">❤️</span><span class="emote-label">比心贴贴</span>
+    </button>
+    <button class="emote-btn" data-emote-id="game" title="小朋友举手柄跳起 + 柯尔鸭绕圈跑">
+      <span class="emote-emoji">🎮</span><span class="emote-label">玩游戏</span>
+    </button>
+    <button class="emote-btn" data-emote-id="shop" title="小朋友展示甜点 + 柯尔鸭开心转圈">
+      <span class="emote-emoji">🧁</span><span class="emote-label">逛街啦</span>
+    </button>
+  </div>
+
+  <div class="controls-hint">
+    <b>鼠标左键</b>：点击地面 360° 平滑移动<br />
+    <b>WASD / 方向键</b>：自由奔跑 · <b>滚轮</b>：缩放视角<br />
+    <b>左下角图标</b>：触发小朋友 × 柯尔鸭 3D 双人联动
+  </div>
+
+  <!-- 换装工坊弹窗 -->
+  <div class="modal-backdrop" id="wardrobe-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">🎨 鸭鸭工坊 · 3D 实时换装</div>
+        <button class="close-btn" id="close-wardrobe">×</button>
+      </div>
+      <div class="section-title">选择小朋友形象（6 套）</div>
+      <div class="grid-picker" id="avatar-grid"></div>
+      <div class="section-title">选择柯尔鸭伙伴（10 种内置形象）</div>
+      <div class="grid-picker" id="duck-grid"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "./public/vendor/three.module.js";
+
+    // ================== 1. 数据配置（与 asset_specs.json 同步） ==================
+    const DUCKS = [
+      { id: "duck_01_snow", name: "经典纯白", body: "#ffffff", beak: "#ff9f43", acc: "scarf", accColor: "#ffd93d" },
+      { id: "duck_02_butter", name: "奶油黄", body: "#ffe999", beak: "#ff9234", acc: "blush", accColor: "#ff9aa2" },
+      { id: "duck_03_caramel", name: "焦糖奶茶", body: "#d6a276", beak: "#e67e22", acc: "bowtie", accColor: "#e74c3c" },
+      { id: "duck_04_sakura", name: "樱花粉", body: "#ffc2d4", beak: "#ff9f68", acc: "sakura", accColor: "#ff6b9e" },
+      { id: "duck_05_sailor", name: "晴空水手", body: "#f7fbff", beak: "#ff9f43", acc: "sailor", accColor: "#2d7ff9" },
+      { id: "duck_06_matcha", name: "抹茶薄荷", body: "#b8e6b8", beak: "#ffa94d", acc: "leaf", accColor: "#2ecc71" },
+      { id: "duck_07_panda", name: "熊猫黑白", body: "#ffffff", beak: "#ff9f43", acc: "panda", accColor: "#2c2c2c" },
+      { id: "duck_08_bee", name: "蜜蜂条纹", body: "#ffd43b", beak: "#ff922b", acc: "bee", accColor: "#3b2f2f" },
+      { id: "duck_09_starry", name: "星空紫", body: "#9b7ede", beak: "#ffb347", acc: "star", accColor: "#fff066" },
+      { id: "duck_10_crown", name: "金冠鸭", body: "#fffdf5", beak: "#ff9f43", acc: "crown", accColor: "#f7b731" },
+    ];
+
+    const AVATARS = [
+      { id: "avatar_01_overalls", name: "背带裤小乐", hair: "#4a3222", shirt: "#ffffff", outfit: "#4b8df8", hat: "none", hatColor: "#4b8df8" },
+      { id: "avatar_02_strawhat", name: "草帽小芽", hair: "#6b4423", shirt: "#fff2b2", outfit: "#7bc96f", hat: "straw", hatColor: "#f4d06f" },
+      { id: "avatar_03_sunny", name: "阳光运动仔", hair: "#2d2424", shirt: "#ff8c42", outfit: "#3b5998", hat: "cap", hatColor: "#ff5e5b" },
+      { id: "avatar_04_strawberry", name: "草莓连衣裙", hair: "#5c3a21", shirt: "#ff7597", outfit: "#ff9eb5", hat: "bow", hatColor: "#ff477e" },
+      { id: "avatar_05_beret", name: "贝雷帽小画家", hair: "#3d2b1f", shirt: "#f8f1e5", outfit: "#9c6ade", hat: "beret", hatColor: "#d94862" },
+      { id: "avatar_06_sailor", name: "水手服小航海", hair: "#2f3542", shirt: "#ffffff", outfit: "#2e86de", hat: "sailor", hatColor: "#1e3799" },
+    ];
+
+    // ================== 2. Web Audio 可爱合成音效 ==================
+    let audioCtx = null;
+    function playTone(freq, dur = 0.12, type = "sine", vol = 0.12, delay = 0) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const t0 = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.15, t0 + dur);
+        gain.gain.setValueAtTime(vol, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      } catch {}
+    }
+    function playEmoteSfx(id) {
+      if (id === "quack") {
+        playTone(420, 0.11, "triangle", 0.16, 0);
+        playTone(360, 0.11, "triangle", 0.16, 0.18);
+        playTone(460, 0.13, "triangle", 0.16, 0.36);
+      } else if (id === "heart") {
+        playTone(523, 0.14, "sine", 0.12, 0);
+        playTone(659, 0.14, "sine", 0.12, 0.12);
+        playTone(784, 0.22, "sine", 0.12, 0.24);
+      } else if (id === "wave") {
+        playTone(587, 0.12, "sine", 0.12, 0);
+        playTone(880, 0.18, "sine", 0.12, 0.1);
+      } else if (id === "game") {
+        playTone(440, 0.09, "square", 0.06, 0);
+        playTone(554, 0.09, "square", 0.06, 0.1);
+        playTone(659, 0.16, "square", 0.06, 0.2);
+      } else {
+        playTone(620, 0.12, "sine", 0.11, 0);
+        playTone(740, 0.18, "sine", 0.11, 0.11);
+      }
+    }
+
+    // ================== 3. Three.js 场景与柔和晴空光影 ==================
+    const wrap = document.getElementById("canvas-wrap");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#cfefff");
+    scene.fog = new THREE.Fog("#cfefff", 45, 115);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 220);
+    let camDist = 16;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    wrap.appendChild(renderer.domElement);
+
+    const hemiLight = new THREE.HemisphereLight("#eef9ff", "#a7dc93", 1.1);
+    scene.add(hemiLight);
+
+    const sun = new THREE.DirectionalLight("#fff7e0", 1.35);
+    sun.position.set(22, 36, 20);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -48;
+    sun.shadow.camera.right = 48;
+    sun.shadow.camera.top = 48;
+    sun.shadow.camera.bottom = -48;
+    sun.shadow.bias = -0.0005;
+    scene.add(sun);
+
+    // ================== 4. 搭建 120m×120m 鸭鸭小镇 ==================
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(120, 120),
+      new THREE.MeshStandardMaterial({ color: "#a8e094", roughness: 0.92 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // 中央喷泉广场地砖
+    const plaza = new THREE.Mesh(
+      new THREE.CylinderGeometry(12, 12.2, 0.08, 40),
+      new THREE.MeshStandardMaterial({ color: "#f6efe2", roughness: 0.85 })
+    );
+    plaza.position.y = 0.04;
+    plaza.receiveShadow = true;
+    scene.add(plaza);
+
+    // 双层中央喷泉
+    const fountainGroup = new THREE.Group();
+    const stoneMat = new THREE.MeshStandardMaterial({ color: "#eae4d7", roughness: 0.75 });
+    const waterMat = new THREE.MeshStandardMaterial({ color: "#6ecbf5", roughness: 0.15, metalness: 0.1 });
+    const fBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, 0.7, 24), stoneMat);
+    fBase.position.y = 0.35; fBase.castShadow = true; fBase.receiveShadow = true;
+    const fWater = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 2.85, 0.12, 24), waterMat);
+    fWater.position.y = 0.68;
+    const fPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 1.9, 16), stoneMat);
+    fPillar.position.y = 1.4; fPillar.castShadow = true;
+    const fTop = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 0.8, 0.4, 20), stoneMat);
+    fTop.position.y = 2.35; fTop.castShadow = true;
+    fountainGroup.add(fBase, fWater, fPillar, fTop);
+    scene.add(fountainGroup);
+
+    // 荷花鸭鸭池 (-22, 16)
+    const pond = new THREE.Mesh(
+      new THREE.CylinderGeometry(9.5, 9.5, 0.1, 32),
+      new THREE.MeshStandardMaterial({ color: "#5ec8f2", roughness: 0.18 })
+    );
+    pond.position.set(-22, 0.05, 16);
+    pond.receiveShadow = true;
+    scene.add(pond);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.9, 0.9, 0.06, 16),
+        new THREE.MeshStandardMaterial({ color: "#52b788", roughness: 0.75 })
+      );
+      pad.position.set(-22 + Math.cos(a) * 5.2, 0.12, 16 + Math.sin(a) * 4.8);
+      scene.add(pad);
+    }
+
+    // 碰撞体列表（圆形障碍，防止穿模）
+    const colliders = [{ x: 0, z: 0, r: 3.7 }];
+
+    function addBuilding(x, z, wallColor, roofColor, accentColor) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(6.2, 3.6, 5.0),
+        new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.82 })
+      );
+      wall.position.y = 1.8; wall.castShadow = true; wall.receiveShadow = true;
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(4.8, 2.3, 4),
+        new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.72 })
+      );
+      roof.position.y = 4.75; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
+      const door = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 2.1, 0.18),
+        new THREE.MeshStandardMaterial({ color: "#8d5524", roughness: 0.75 })
+      );
+      door.position.set(0, 1.05, 2.52);
+      const awning = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4, 0.25, 1.1),
+        new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.65 })
+      );
+      awning.position.set(0, 2.45, 2.95); awning.rotation.x = 0.25; awning.castShadow = true;
+      g.add(wall, roof, door, awning);
+      scene.add(g);
+      colliders.push({ x, z, r: 4.1 });
+    }
+
+    addBuilding(-18, -14, "#fff3dc", "#f28b66", "#d97742"); // 烘焙屋
+    addBuilding(0, -22, "#e8f6ff", "#5da9e9", "#ffd166");   // 玩具屋
+    addBuilding(18, -14, "#fff9db", "#f7b731", "#ff9f43");  // 鸭鸭工坊
+    addBuilding(22, 16, "#f3e8ff", "#9b7ede", "#ff6b9e");   // 欢乐游乐场
+
+    // 装饰小树
+    const treePositions = [
+      [-12, -4], [12, -4], [-13, 9], [13, 9], [-28, -4], [28, -4], [-8, 22], [8, 22], [-25, -22], [25, -22]
+    ];
+    for (const [tx, tz] of treePositions) {
+      const tg = new THREE.Group();
+      tg.position.set(tx, 0, tz);
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.26, 0.34, 1.6, 10),
+        new THREE.MeshStandardMaterial({ color: "#9c6644", roughness: 0.9 })
+      );
+      trunk.position.y = 0.8; trunk.castShadow = true;
+      const crown = new THREE.Mesh(
+        new THREE.SphereGeometry(1.45, 14, 12),
+        new THREE.MeshStandardMaterial({ color: "#6fcf78", roughness: 0.82 })
+      );
+      crown.position.y = 2.45; crown.castShadow = true;
+      tg.add(trunk, crown);
+      scene.add(tg);
+      colliders.push({ x: tx, z: tz, r: 1.0 });
+    }
+
+    // ================== 5. 3D 小朋友与 10 种柯尔鸭建模器 ==================
+    function createKidMesh(spec) {
+      const root = new THREE.Group();
+      const skin = new THREE.MeshStandardMaterial({ color: "#ffe0c2", roughness: 0.75 });
+      const hair = new THREE.MeshStandardMaterial({ color: spec.hair, roughness: 0.78 });
+      const shirt = new THREE.MeshStandardMaterial({ color: spec.shirt, roughness: 0.8 });
+      const outfit = new THREE.MeshStandardMaterial({ color: spec.outfit, roughness: 0.78 });
+      const hatMat = new THREE.MeshStandardMaterial({ color: spec.hatColor, roughness: 0.7 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: "#1e1e24", roughness: 0.2 });
+
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.075, 0.38, 12), outfit);
+      leftLeg.position.set(0.11, 0.19, 0); leftLeg.castShadow = true;
+      const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.075, 0.38, 12), outfit);
+      rightLeg.position.set(-0.11, 0.19, 0); rightLeg.castShadow = true;
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.46, 14), outfit);
+      torso.position.y = 0.58; torso.castShadow = true;
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.2, 0.14, 14), shirt);
+      collar.position.y = 0.74;
+
+      const leftArm = new THREE.Group();
+      leftArm.position.set(0.26, 0.74, 0);
+      const lArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.34, 10), shirt);
+      lArmMesh.position.y = -0.15; lArmMesh.castShadow = true;
+      leftArm.add(lArmMesh);
+
+      const rightArm = new THREE.Group();
+      rightArm.position.set(-0.26, 0.74, 0);
+      const rArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.34, 10), shirt);
+      rArmMesh.position.y = -0.15; rArmMesh.castShadow = true;
+      rightArm.add(rArmMesh);
+
+      const head = new THREE.Group();
+      head.position.y = 1.04;
+      const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 14), skin);
+      headSphere.castShadow = true;
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.295, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), hair);
+      hairCap.position.set(0, 0.03, -0.02);
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), eyeMat);
+      eyeL.position.set(0.1, 0.01, 0.25);
+      const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), eyeMat);
+      eyeR.position.set(-0.1, 0.01, 0.25);
+      head.add(headSphere, hairCap, eyeL, eyeR);
+
+      if (spec.hat === "straw") {
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 20), hatMat);
+        brim.position.y = 0.23;
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.25, 0.14, 16), hatMat);
+        top.position.y = 0.31;
+        head.add(brim, top);
+      } else if (spec.hat === "cap") {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), hatMat);
+        dome.position.y = 0.14;
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.2), hatMat);
+        visor.position.set(0, 0.16, 0.26);
+        head.add(dome, visor);
+      } else if (spec.hat === "bow") {
+        const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), hatMat); b1.position.set(0.1, 0.28, 0.02);
+        const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), hatMat); b2.position.set(-0.1, 0.28, 0.02);
+        head.add(b1, b2);
+      } else if (spec.hat === "beret") {
+        const beret = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.24, 0.1, 18), hatMat);
+        beret.position.set(0.04, 0.27, 0); beret.rotation.z = -0.15;
+        head.add(beret);
+      } else if (spec.hat === "sailor") {
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 16), shirt);
+        cap.position.y = 0.28;
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.04, 16), hatMat);
+        band.position.y = 0.24;
+        head.add(cap, band);
+      }
+
+      bodyPivot.add(leftLeg, rightLeg, torso, collar, leftArm, rightArm, head);
+      return { root, bodyPivot, leftLeg, rightLeg, leftArm, rightArm, head };
+    }
+
+    function createDuckMesh(spec) {
+      const root = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: spec.body, roughness: 0.72 });
+      const beakMat = new THREE.MeshStandardMaterial({ color: spec.beak, roughness: 0.55 });
+      const accMat = new THREE.MeshStandardMaterial({ color: spec.accColor, roughness: 0.55 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: "#1e1e24", roughness: 0.2 });
+
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), bodyMat);
+      body.scale.set(0.95, 0.85, 1.15); body.position.set(0, 0.24, -0.02); body.castShadow = true;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), bodyMat);
+      head.position.set(0, 0.45, 0.11); head.castShadow = true;
+      const beak = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), beakMat);
+      beak.scale.set(1.0, 0.55, 0.9); beak.position.set(0, 0.42, 0.27);
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeMat);
+      eyeL.position.set(0.09, 0.49, 0.23);
+      const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeMat);
+      eyeR.position.set(-0.09, 0.49, 0.23);
+
+      const wingL = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), bodyMat);
+      wingL.scale.set(0.45, 0.75, 1.2); wingL.position.set(0.22, 0.25, -0.02);
+      const wingR = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), bodyMat);
+      wingR.scale.set(0.45, 0.75, 1.2); wingR.position.set(-0.22, 0.25, -0.02);
+
+      const footL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.13), beakMat);
+      footL.position.set(0.08, 0.02, 0.02);
+      const footR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.13), beakMat);
+      footR.position.set(-0.08, 0.02, 0.02);
+
+      bodyPivot.add(body, head, beak, eyeL, eyeR, wingL, wingR, footL, footR);
+
+      if (spec.acc === "scarf") {
+        const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 14), accMat);
+        sc.position.set(0, 0.34, 0.08); bodyPivot.add(sc);
+      } else if (spec.acc === "sakura") {
+        const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 5), accMat);
+        fl.position.set(0, 0.63, 0.11); bodyPivot.add(fl);
+      } else if (spec.acc === "sailor") {
+        const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.07, 14), accMat);
+        hat.position.set(0, 0.64, 0.11); bodyPivot.add(hat);
+      } else if (spec.acc === "leaf") {
+        const lf = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), accMat);
+        lf.scale.set(1.5, 0.4, 0.8); lf.position.set(0, 0.66, 0.11); bodyPivot.add(lf);
+      } else if (spec.acc === "panda") {
+        const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), accMat); e1.position.set(0.12, 0.59, 0.1);
+        const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), accMat); e2.position.set(-0.12, 0.59, 0.1);
+        bodyPivot.add(e1, e2);
+      } else if (spec.acc === "crown") {
+        const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.09, 6), accMat);
+        cr.position.set(0, 0.65, 0.11); bodyPivot.add(cr);
+      } else if (spec.acc === "bowtie") {
+        const bw = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.05), accMat);
+        bw.position.set(0, 0.33, 0.22); bodyPivot.add(bw);
+      } else if (spec.acc === "star") {
+        const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), accMat);
+        st.position.set(0, 0.66, 0.11); bodyPivot.add(st);
+      } else if (spec.acc === "bee") {
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 16), accMat);
+        band.rotation.x = Math.PI / 2; band.position.set(0, 0.24, -0.02); bodyPivot.add(band);
+      }
+
+      return { root, bodyPivot, wingL, wingR, footL, footR };
+    }
+
+    // ================== 6. 玩家、柯尔鸭与在线好友初始化 ==================
+    let currentAvatarIdx = 0;
+    let currentDuckIdx = 0;
+
+    let player = createKidMesh(AVATARS[currentAvatarIdx]);
+    player.root.position.set(0, 0, 7);
+    scene.add(player.root);
+
+    let duck = createDuckMesh(DUCKS[currentDuckIdx]);
+    duck.root.position.set(-1.1, 0, 7.8);
+    scene.add(duck.root);
+
+    // 模拟在线好友（草帽小芽 + 樱花粉柯尔鸭）
+    const friendKid = createKidMesh(AVATARS[1]);
+    friendKid.root.position.set(7.5, 0, 5.5);
+    scene.add(friendKid.root);
+    const friendDuck = createDuckMesh(DUCKS[3]);
+    friendDuck.root.position.set(6.5, 0, 6.2);
+    scene.add(friendDuck.root);
+
+    // 点击地面扩散光环
+    const ringMesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.25, 0.42, 28),
+      new THREE.MeshBasicMaterial({ color: "#ffb703", side: THREE.DoubleSide, transparent: true, opacity: 0 })
+    );
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.position.y = 0.1;
+    scene.add(ringMesh);
+    let ringTimer = 0;
+
+    // 3D 粒子池（爱心/星星/礼花）
+    const particles = [];
+    function spawnParticles(origin, colorHex, count = 14) {
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), mat);
+        m.position.copy(origin);
+        m.position.y += 0.9;
+        scene.add(m);
+        particles.push({
+          mesh: m,
+          vx: (Math.random() - 0.5) * 2.6,
+          vy: 1.8 + Math.random() * 2.2,
+          vz: (Math.random() - 0.5) * 2.6,
+          life: 1.2 + Math.random() * 0.5,
+        });
+      }
+    }
+
+    // 头顶气泡
+    const bubbleLayer = document.getElementById("bubble-layer");
+    const playerBubble = document.createElement("div");
+    playerBubble.className = "speech-bubble";
+    playerBubble.style.opacity = "0";
+    bubbleLayer.appendChild(playerBubble);
+
+    let bubbleTimeout = null;
+    function showBubble(text) {
+      playerBubble.textContent = text;
+      playerBubble.style.opacity = "1";
+      clearTimeout(bubbleTimeout);
+      bubbleTimeout = setTimeout(() => { playerBubble.style.opacity = "0"; }, 2400);
+    }
+
+    // ================== 7. 移动、碰撞、360°转向与双人联动状态 ==================
+    const keys = {};
+    window.addEventListener("keydown", (e) => { keys[e.code] = true; targetPos = null; });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let targetPos = null;
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(ground);
+      if (hits.length > 0) {
+        const pt = hits[0].point;
+        targetPos = new THREE.Vector3(THREE.MathUtils.clamp(pt.x, -50, 50), 0, THREE.MathUtils.clamp(pt.z, -50, 50));
+        ringMesh.position.set(targetPos.x, 0.1, targetPos.z);
+        ringTimer = 0.65;
+      }
+    });
+
+    window.addEventListener("wheel", (e) => {
+      camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.01, 9, 26);
+    }, { passive: true });
+
+    let activeEmote = null; // { id, elapsed, duration }
+    const EMOTE_BUBBLES = {
+      wave: "👋 哈喽！一起逛鸭鸭小镇吧～",
+      quack: "🦆 嘎嘎嘎！我的柯尔鸭超可爱！",
+      heart: "❤️ 贴贴！最喜欢小鸭子啦～",
+      game: "🎮 走！去游乐场接金币雨！",
+      shop: "🧁 逛烘焙屋买小蛋糕喂鸭鸭！",
+    };
+
+    document.querySelectorAll(".emote-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.emoteId;
+        activeEmote = { id, elapsed: 0, duration: 2.6 };
+        document.querySelectorAll(".emote-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        setTimeout(() => btn.classList.remove("active"), 2600);
+        playEmoteSfx(id);
+        showBubble(EMOTE_BUBBLES[id]);
+        const pColor = id === "heart" ? "#ff6b9e" : id === "game" ? "#9b7ede" : "#ffd166";
+        spawnParticles(player.root.position, pColor, 16);
+      });
+    });
+
+    function lerpAngle(a, b, t) {
+      let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return a + diff * t;
+    }
+
+    function resolveCollisions(pos) {
+      for (const c of colliders) {
+        const dx = pos.x - c.x;
+        const dz = pos.z - c.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < c.r) {
+          const push = c.r / Math.max(dist, 0.001);
+          pos.x = c.x + dx * push;
+          pos.z = c.z + dz * push;
+        }
+      }
+    }
+
+    // ================== 8. 换装弹窗与传送按钮 ==================
+    const modal = document.getElementById("wardrobe-modal");
+    const avatarGrid = document.getElementById("avatar-grid");
+    const duckGrid = document.getElementById("duck-grid");
+    const hudName = document.getElementById("hud-name");
+
+    function updateHudTitle() {
+      hudName.textContent = `${AVATARS[currentAvatarIdx].name} & ${DUCKS[currentDuckIdx].name}鸭`;
+    }
+
+    function rebuildWardrobeUI() {
+      avatarGrid.innerHTML = "";
+      AVATARS.forEach((av, idx) => {
+        const card = document.createElement("div");
+        card.className = "pick-card" + (idx === currentAvatarIdx ? " selected" : "");
+        card.innerHTML = `<div class="swatch" style="background:${av.outfit}"></div><div class="pick-name">${av.name}</div>`;
+        card.onclick = () => {
+          currentAvatarIdx = idx;
+          const pos = player.root.position.clone();
+          const rotY = player.root.rotation.y;
+          scene.remove(player.root);
+          player = createKidMesh(AVATARS[idx]);
+          player.root.position.copy(pos);
+          player.root.rotation.y = rotY;
+          scene.add(player.root);
+          updateHudTitle();
+          rebuildWardrobeUI();
+          spawnParticles(pos, "#74b9ff", 10);
+        };
+        avatarGrid.appendChild(card);
+      });
+
+      duckGrid.innerHTML = "";
+      DUCKS.forEach((dk, idx) => {
+        const card = document.createElement("div");
+        card.className = "pick-card" + (idx === currentDuckIdx ? " selected" : "");
+        card.innerHTML = `<div class="swatch" style="background:${dk.body};box-shadow:inset 0 0 0 4px ${dk.accColor}"></div><div class="pick-name">${dk.name}</div>`;
+        card.onclick = () => {
+          currentDuckIdx = idx;
+          const pos = duck.root.position.clone();
+          const rotY = duck.root.rotation.y;
+          scene.remove(duck.root);
+          duck = createDuckMesh(DUCKS[idx]);
+          duck.root.position.copy(pos);
+          duck.root.rotation.y = rotY;
+          scene.add(duck.root);
+          updateHudTitle();
+          rebuildWardrobeUI();
+          spawnParticles(pos, "#ffd166", 12);
+          playEmoteSfx("quack");
+        };
+        duckGrid.appendChild(card);
+      });
+    }
+
+    document.getElementById("btn-wardrobe").onclick = () => { rebuildWardrobeUI(); modal.classList.add("open"); };
+    document.getElementById("close-wardrobe").onclick = () => modal.classList.remove("open");
+    modal.onclick = (e) => { if (e.target === modal) modal.classList.remove("open"); };
+
+    document.getElementById("btn-teleport").onclick = () => {
+      player.root.position.set(friendKid.root.position.x - 1.8, 0, friendKid.root.position.z + 1.2);
+      duck.root.position.set(player.root.position.x - 1.0, 0, player.root.position.z + 0.8);
+      targetPos = null;
+      spawnParticles(player.root.position, "#ffd166", 18);
+      showBubble("✨ 已一键传送到好友「草帽小芽」身边！");
+    };
+
+    // ================== 9. 主渲染循环 ==================
+    const clock = new THREE.Clock();
+    let walkPhase = 0;
+    const zoneBanner = document.getElementById("zone-banner");
+
+    function updateZoneName(p) {
+      if (Math.hypot(p.x + 22, p.z - 16) < 11) zoneBanner.textContent = "🪷 荷花鸭鸭池 · 柯尔鸭涉水游泳中";
+      else if (Math.hypot(p.x + 18, p.z + 14) < 8) zoneBanner.textContent = "🥐 烘焙屋 · 购买小蛋糕喂鸭鸭";
+      else if (Math.hypot(p.x, p.z + 22) < 8) zoneBanner.textContent = "🧸 玩具屋 · 泡泡机与小风车";
+      else if (Math.hypot(p.x - 18, p.z + 14) < 8) zoneBanner.textContent = "🎨 鸭鸭工坊 · 10种柯尔鸭自由换";
+      else if (Math.hypot(p.x - 22, p.z - 16) < 9) zoneBanner.textContent = "🎮 欢乐游乐场 · 接金币雨小游戏";
+      else zoneBanner.textContent = "📍 中央喷泉广场 · 3D 自由漫游";
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // 1) 玩家移动（WASD 或点击地面）
+      let moveX = 0, moveZ = 0;
+      if (keys["KeyW"] || keys["ArrowUp"]) moveZ -= 1;
+      if (keys["KeyS"] || keys["ArrowDown"]) moveZ += 1;
+      if (keys["KeyA"] || keys["ArrowLeft"]) moveX -= 1;
+      if (keys["KeyD"] || keys["ArrowRight"]) moveX += 1;
+
+      const speed = 5.4;
+      let isMoving = false;
+
+      if (moveX !== 0 || moveZ !== 0) {
+        const len = Math.hypot(moveX, moveZ);
+        player.root.position.x += (moveX / len) * speed * dt;
+        player.root.position.z += (moveZ / len) * speed * dt;
+        player.root.rotation.y = lerpAngle(player.root.rotation.y, Math.atan2(moveX, moveZ), 1 - Math.exp(-12 * dt));
+        isMoving = true;
+      } else if (targetPos) {
+        const dx = targetPos.x - player.root.position.x;
+        const dz = targetPos.z - player.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.18) {
+          const step = Math.min(dist, speed * dt);
+          player.root.position.x += (dx / dist) * step;
+          player.root.position.z += (dz / dist) * step;
+          player.root.rotation.y = lerpAngle(player.root.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt));
+          isMoving = true;
+        } else {
+          targetPos = null;
+        }
+      }
+
+      resolveCollisions(player.root.position);
+      updateZoneName(player.root.position);
+
+      // 2) 小朋友步态或待机
+      if (isMoving) {
+        walkPhase += dt * 11;
+        player.bodyPivot.position.y = Math.abs(Math.sin(walkPhase)) * 0.08;
+        player.leftLeg.rotation.x = Math.sin(walkPhase) * 0.55;
+        player.rightLeg.rotation.x = -Math.sin(walkPhase) * 0.55;
+        player.leftArm.rotation.x = -Math.sin(walkPhase) * 0.45;
+        player.rightArm.rotation.x = Math.sin(walkPhase) * 0.45;
+        player.rightArm.rotation.z = 0;
+      } else {
+        player.bodyPivot.position.y = Math.sin(t * 2.5) * 0.015;
+        player.leftLeg.rotation.x *= 0.82;
+        player.rightLeg.rotation.x *= 0.82;
+        player.leftArm.rotation.x *= 0.82;
+        player.rightArm.rotation.x *= 0.82;
+        player.rightArm.rotation.z *= 0.82;
+      }
+
+      // 3) 柯尔鸭弹性跟随（或在荷花池游泳）
+      const yaw = player.root.rotation.y;
+      let desiredDuckX = player.root.position.x - Math.cos(yaw) * 1.05 - Math.sin(yaw) * 0.85;
+      let desiredDuckZ = player.root.position.z + Math.sin(yaw) * 1.05 - Math.cos(yaw) * 0.85;
+
+      // 4) 双人联动编舞覆盖动画
+      if (activeEmote) {
+        activeEmote.elapsed += dt;
+        const e = activeEmote.elapsed;
+        if (activeEmote.id === "wave") {
+          player.rightArm.rotation.z = -2.4 + Math.sin(e * 14) * 0.45;
+          desiredDuckX = player.root.position.x + Math.sin(yaw) * 1.25;
+          desiredDuckZ = player.root.position.z + Math.cos(yaw) * 1.25;
+          duck.root.rotation.y += dt * 7.5;
+          duck.wingL.rotation.z = Math.sin(e * 20) * 0.6;
+          duck.wingR.rotation.z = -Math.sin(e * 20) * 0.6;
+        } else if (activeEmote.id === "quack") {
+          player.leftArm.rotation.x = -0.9 + Math.sin(e * 12) * 0.35;
+          player.rightArm.rotation.x = -0.9 - Math.sin(e * 12) * 0.35;
+          duck.bodyPivot.position.y = Math.abs(Math.sin(e * 10)) * 0.36;
+        } else if (activeEmote.id === "heart") {
+          player.bodyPivot.rotation.x = 0.22;
+          desiredDuckX = player.root.position.x + Math.sin(yaw) * 0.55;
+          desiredDuckZ = player.root.position.z + Math.cos(yaw) * 0.55;
+          duck.bodyPivot.rotation.z = Math.sin(e * 12) * 0.22;
+        } else if (activeEmote.id === "game") {
+          player.bodyPivot.position.y = Math.abs(Math.sin(e * 8)) * 0.32;
+          desiredDuckX = player.root.position.x + Math.cos(e * 5) * 1.35;
+          desiredDuckZ = player.root.position.z + Math.sin(e * 5) * 1.35;
+        } else if (activeEmote.id === "shop") {
+          player.leftArm.rotation.z = 2.0;
+          duck.root.rotation.y += dt * 6;
+          duck.bodyPivot.position.y = Math.abs(Math.sin(e * 12)) * 0.18;
+        }
+        if (activeEmote.elapsed >= activeEmote.duration) {
+          activeEmote = null;
+          player.bodyPivot.rotation.x = 0;
+          player.leftArm.rotation.z = 0;
+          duck.bodyPivot.rotation.z = 0;
+          duck.wingL.rotation.z = 0;
+          duck.wingR.rotation.z = 0;
+        }
+      }
+
+      const ddx = desiredDuckX - duck.root.position.x;
+      const ddz = desiredDuckZ - duck.root.position.z;
+      const dDist = Math.hypot(ddx, ddz);
+      if (dDist > 0.08) {
+        duck.root.position.x += ddx * Math.min(1, dt * 5.2);
+        duck.root.position.z += ddz * Math.min(1, dt * 5.2);
+        if (!activeEmote || (activeEmote.id !== "wave" && activeEmote.id !== "shop")) {
+          duck.root.rotation.y = lerpAngle(duck.root.rotation.y, Math.atan2(ddx, ddz), 1 - Math.exp(-10 * dt));
+        }
+        if (!activeEmote) {
+          duck.bodyPivot.position.y = Math.abs(Math.sin(t * 14)) * 0.06;
+          duck.wingL.rotation.z = Math.sin(t * 14) * 0.25;
+          duck.wingR.rotation.z = -Math.sin(t * 14) * 0.25;
+        }
+      } else if (!activeEmote) {
+        duck.bodyPivot.position.y = Math.sin(t * 3.2) * 0.015;
+        duck.wingL.rotation.z *= 0.85;
+        duck.wingR.rotation.z *= 0.85;
+      }
+
+      // 荷花池涉水浮起效果
+      if (Math.hypot(duck.root.position.x + 22, duck.root.position.z - 16) < 9.2) {
+        duck.root.position.y = 0.08 + Math.sin(t * 5) * 0.04;
+      } else {
+        duck.root.position.y = 0;
+      }
+
+      // 好友悠闲绕圈散步
+      const fa = t * 0.35;
+      const fx = 8 + Math.cos(fa) * 2.5;
+      const fz = 6 + Math.sin(fa) * 2.5;
+      friendKid.root.rotation.y = Math.atan2(fx - friendKid.root.position.x, fz - friendKid.root.position.z);
+      friendKid.root.position.set(fx, 0, fz);
+      friendKid.bodyPivot.position.y = Math.abs(Math.sin(t * 8)) * 0.05;
+      friendDuck.root.position.lerp(new THREE.Vector3(fx - 1.0, 0, fz + 0.8), dt * 3);
+      friendDuck.root.rotation.y = friendKid.root.rotation.y;
+
+      // 光环与粒子更新
+      if (ringTimer > 0) {
+        ringTimer -= dt;
+        const p = 1 - ringTimer / 0.65;
+        ringMesh.scale.setScalar(1 + p * 1.4);
+        ringMesh.material.opacity = Math.max(0, 0.85 * (1 - p));
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt;
+        pt.vy -= 4.2 * dt;
+        pt.mesh.position.x += pt.vx * dt;
+        pt.mesh.position.y += pt.vy * dt;
+        pt.mesh.position.z += pt.vz * dt;
+        pt.mesh.rotation.y += dt * 4;
+        if (pt.life <= 0) {
+          scene.remove(pt.mesh);
+          particles.splice(i, 1);
+        }
+      }
+
+      // 平滑相机跟随
+      const desiredCam = new THREE.Vector3(
+        player.root.position.x,
+        camDist * 0.72,
+        player.root.position.z + camDist * 0.88
+      );
+      camera.position.lerp(desiredCam, 1 - Math.exp(-6 * dt));
+      camera.lookAt(player.root.position.x, 0.9, player.root.position.z);
+
+      // 投射头顶气泡屏幕坐标
+      const proj = player.root.position.clone().add(new THREE.Vector3(0, 1.85, 0)).project(camera);
+      playerBubble.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+      playerBubble.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>

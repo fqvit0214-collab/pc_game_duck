@@ -3,6 +3,7 @@ import {
   DEFAULT_ROOM_ID,
   getZoneName,
   isValidDuckId,
+  isValidV2Action,
   MAX_ROOM_PLAYERS,
   normalizeAvatarId,
   resolveSafeEmote,
@@ -52,6 +53,11 @@ export interface OnlinePlayerState {
   y: number;
   dir: WireDir;
   zone: string;
+  yaw?: number;
+  speed?: number;
+  duckX?: number;
+  duckZ?: number;
+  duckYaw?: number;
 }
 
 export class RoomManager {
@@ -184,6 +190,7 @@ export class RoomManager {
         this.onPlayerMove(clientId, payload);
         break;
       case 'player:updateProfile':
+      case 'player:customize':
         this.onUpdateProfile(clientId, payload, ack);
         break;
       case 'duck:changeSkin':
@@ -191,6 +198,9 @@ export class RoomManager {
         break;
       case 'player:emote':
         this.onPlayerEmote(clientId, payload, ack);
+        break;
+      case 'player:v2Action':
+        this.onPlayerV2Action(clientId, payload, ack);
         break;
       case 'player:petDuck':
         this.onPetDuck(clientId, payload, ack);
@@ -223,8 +233,10 @@ export class RoomManager {
       'player:join',
       'player:move',
       'player:updateProfile',
+      'player:customize',
       'duck:changeSkin',
       'player:emote',
+      'player:v2Action',
       'player:petDuck',
       'friend:request',
       'friend:respond',
@@ -345,26 +357,47 @@ export class RoomManager {
   private onPlayerMove(clientId: string, payload: Record<string, unknown>): void {
     const session = this.byClient.get(clientId);
     if (!session) return;
-    const x = this.clampCoord(Number(payload?.x), WORLD_WIDTH);
-    const y = this.clampCoord(Number(payload?.y), WORLD_HEIGHT);
+    const has2dY = payload?.y !== undefined && Number.isFinite(Number(payload.y));
+    const has3dZ = !has2dY && payload?.z !== undefined && Number.isFinite(Number(payload.z));
+    const rawX = has3dZ ? 1200 + Number(payload.x) * 20 : Number(payload?.x);
+    const rawY = has3dZ ? 820 + Number(payload.z) * 20 : Number(payload?.y);
+    const x = this.clampCoord(rawX, WORLD_WIDTH);
+    const y = this.clampCoord(rawY, WORLD_HEIGHT);
     const dir = parseWireDir(payload?.dir, session.dir);
     session.x = x;
     session.y = y;
     session.dir = dir;
     session.zone = getZoneName(x, y);
 
-    this.broadcastRoom(
-      session.roomId,
-      'player:move',
-      {
-        userId: session.userId,
-        x: session.x,
-        y: session.y,
-        dir: session.dir,
-        zone: session.zone,
-      },
-      clientId
-    );
+    const out: Record<string, unknown> = {
+      userId: session.userId,
+      x: session.x,
+      y: session.y,
+      dir: session.dir,
+      zone: session.zone,
+    };
+    if (Number.isFinite(Number(payload?.yaw))) {
+      session.yaw = Number(payload.yaw);
+      out.yaw = session.yaw;
+    }
+    if (Number.isFinite(Number(payload?.speed))) {
+      session.speed = Number(payload.speed);
+      out.speed = session.speed;
+    }
+    if (Number.isFinite(Number(payload?.duckX))) {
+      session.duckX = Number(payload.duckX);
+      out.duckX = session.duckX;
+    }
+    if (Number.isFinite(Number(payload?.duckZ))) {
+      session.duckZ = Number(payload.duckZ);
+      out.duckZ = session.duckZ;
+    }
+    if (Number.isFinite(Number(payload?.duckYaw))) {
+      session.duckYaw = Number(payload.duckYaw);
+      out.duckYaw = session.duckYaw;
+    }
+
+    this.broadcastRoom(session.roomId, 'player:move', out, clientId);
   }
 
   private onUpdateProfile(clientId: string, payload: Record<string, unknown>, ack?: (resp: unknown) => void): void {
@@ -469,6 +502,28 @@ export class RoomManager {
       text: safeEmote.text,
     };
     this.broadcastRoom(session.roomId, 'player:emote', broadcastPayload);
+    ack?.({ ok: true, ...broadcastPayload });
+  }
+
+  private onPlayerV2Action(clientId: string, payload: Record<string, unknown>, ack?: (resp: unknown) => void): void {
+    const session = this.byClient.get(clientId);
+    if (!session) {
+      ack?.({ ok: false, error: '尚未加入房间' });
+      return;
+    }
+    const kind = typeof payload?.kind === 'string' ? payload.kind.trim() : '';
+    const id = typeof payload?.id === 'string' ? payload.id.trim() : '';
+    if (!isValidV2Action(kind, id)) {
+      const rejection = {
+        ok: false,
+        code: 'EMOTE_NOT_ALLOWED',
+        error: '儿童安全保护：仅允许触发白名单预设表情和动作',
+      };
+      ack?.(rejection);
+      return;
+    }
+    const broadcastPayload = { userId: session.userId, kind, id };
+    this.broadcastRoom(session.roomId, 'player:v2Action', broadcastPayload);
     ack?.({ ok: true, ...broadcastPayload });
   }
 
