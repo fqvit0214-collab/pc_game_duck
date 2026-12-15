@@ -1,20 +1,10 @@
 import * as THREE from 'three';
+import { buildButterflies } from './butterfly3d';
 
 export interface Atmosphere3DResult {
   group: THREE.Group;
   showClickRing: (x3d: number, z3d: number) => void;
   update: (elapsedSec: number, dt: number) => void;
-}
-
-interface ButterflyState {
-  group: THREE.Group;
-  leftWing: THREE.Mesh;
-  rightWing: THREE.Mesh;
-  centerX: number;
-  centerZ: number;
-  radius: number;
-  speed: number;
-  phase: number;
 }
 
 interface PetalState {
@@ -62,25 +52,18 @@ function createCloud(
   return { group: cloud, speed };
 }
 
-function createButterfly(parent: THREE.Group, index: number, wingGeometry: THREE.BufferGeometry): ButterflyState {
-  const group = new THREE.Group();
-  const material = createSoftSpriteMaterial(index % 2 === 0 ? '#ffd166' : '#ff9ebb');
-  const leftWing = new THREE.Mesh(wingGeometry, material);
-  leftWing.position.x = 0.15;
-  const rightWing = new THREE.Mesh(wingGeometry, material);
-  rightWing.position.x = -0.15;
-  group.add(leftWing, rightWing);
-  parent.add(group);
-  return {
-    group,
-    leftWing,
-    rightWing,
-    centerX: (index % 2 === 0 ? -1 : 1) * (3.8 + index * 1.35),
-    centerZ: (index % 3 - 1) * 5.8,
-    radius: 2.0 + (index % 3) * 0.72,
-    speed: 0.7 + (index % 4) * 0.18,
-    phase: index * 0.82,
-  };
+function petalShape(): THREE.BufferGeometry {
+  const petal = new THREE.Shape();
+  petal.moveTo(0, -0.10);
+  petal.bezierCurveTo(-0.13, 0.025, -0.04, 0.135, 0, 0.08);
+  petal.bezierCurveTo(0.04, 0.135, 0.13, 0.025, 0, -0.10);
+  const geometry = new THREE.ShapeGeometry(petal, 6);
+  const points = geometry.attributes.position;
+  for (let i = 0; i < points.count; i++) {
+    points.setZ(i, 5 * points.getX(i) ** 2 + 2 * points.getY(i) ** 2);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 function createPetal(parent: THREE.Group, index: number, petalGeometry: THREE.BufferGeometry): PetalState {
@@ -117,16 +100,14 @@ export function buildAtmosphere3D(parent: THREE.Group): Atmosphere3DResult {
 
   const cloudMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.94, depthWrite: false });
   const cloudPuffGeometry = new THREE.SphereGeometry(1, 8, 6);
-  const butterflyWingGeometry = new THREE.PlaneGeometry(0.27, 0.22);
-  const petalGeometry = new THREE.PlaneGeometry(0.13, 0.2);
+  const petalGeometry = petalShape();
   const moteGeometry = new THREE.SphereGeometry(0.045, 5, 4);
   const clouds: CloudState[] = [];
   for (let index = 0; index < 7; index += 1) {
     clouds.push(createCloud(group, -50 + index * 17, 18 + (index % 3) * 2.4, -36 + (index % 4) * 23, 0.36 + (index % 3) * 0.13, cloudMaterial, cloudPuffGeometry));
   }
 
-  const butterflies: ButterflyState[] = [];
-  for (let index = 0; index < 8; index += 1) butterflies.push(createButterfly(group, index, butterflyWingGeometry));
+  const updateButterflies = buildButterflies(group);
 
   const petals: PetalState[] = [];
   for (let index = 0; index < 18; index += 1) petals.push(createPetal(group, index, petalGeometry));
@@ -163,18 +144,7 @@ export function buildAtmosphere3D(parent: THREE.Group): Atmosphere3DResult {
       if (cloud.group.position.x > 64) cloud.group.position.x = -64;
     }
 
-    for (const butterfly of butterflies) {
-      const angle = elapsedSec * butterfly.speed + butterfly.phase;
-      butterfly.group.position.set(
-        butterfly.centerX + Math.cos(angle) * butterfly.radius,
-        1.25 + Math.sin(angle * 2.4) * 0.34,
-        butterfly.centerZ + Math.sin(angle) * butterfly.radius
-      );
-      butterfly.group.rotation.y = -angle;
-      const flap = Math.sin(elapsedSec * 23 + butterfly.phase) * 0.78;
-      butterfly.leftWing.rotation.y = flap;
-      butterfly.rightWing.rotation.y = -flap;
-    }
+    updateButterflies(elapsedSec);
 
     for (const petal of petals) {
       const time = elapsedSec * petal.speed + petal.phase;
