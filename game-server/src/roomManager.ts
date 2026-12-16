@@ -1,3 +1,4 @@
+import { Pairs } from './pairs.js';
 import type { Socket } from 'socket.io';
 import {
   DEFAULT_ROOM_ID,
@@ -11,6 +12,9 @@ import {
   WORLD_WIDTH,
 } from './constants.js';
 import {
+  syncJourney,
+  wardrobeTransaction,
+  getEquippedWaist,
   areFriends,
   createFriendRequest,
   getFriendsAndPending,
@@ -40,6 +44,16 @@ function parseWireDir(raw: unknown, fallback: WireDir = 'down'): WireDir {
   return fallback;
 }
 
+/** Outing team list: lead duck first, unique valid ids, at most 3 entries. */
+function normalizeDuckIds(leadId: string, raw: unknown): string[] {
+  const ids = Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string') : [];
+  const unique: string[] = [];
+  for (const id of [leadId, ...ids]) {
+    if (isValidDuckId(id) && !unique.includes(id)) unique.push(id);
+  }
+  return unique.slice(0, 10);
+}
+
 export interface OnlinePlayerState {
   clientId: string;
   protocol: 'socket.io' | 'ws';
@@ -48,6 +62,8 @@ export interface OnlinePlayerState {
   nickname: string;
   avatarId: string;
   duckId: string;
+  duckIds: string[];
+  waistId: string|null;
   roomId: string;
   x: number;
   y: number;
@@ -58,12 +74,14 @@ export interface OnlinePlayerState {
   duckX?: number;
   duckZ?: number;
   duckYaw?: number;
+  ducks?: Array<{ x: number; z: number; yaw?: number }>;
 }
 
 export class RoomManager {
   private readonly transports = new Map<string, ClientTransport>();
   private readonly byClient = new Map<string, OnlinePlayerState>();
   private readonly byUser = new Map<string, OnlinePlayerState>();
+  private readonly pairs=new Pairs((client,event,data)=>this.emitToClient(client,event,data),id=>this.byUser.get(id));
   private readonly rooms = new Map<string, Set<string>>();
 
   private clampCoord(val: number, max: number): number {
@@ -71,20 +89,22 @@ export class RoomManager {
     return Math.max(70, Math.min(max - 70, Math.round(val)));
   }
 
+  private readonly weather = new Map<string,string>();
+
   private pickRoomId(requestedRoomId?: string): string {
     const preferred = (requestedRoomId || DEFAULT_ROOM_ID).trim() || DEFAULT_ROOM_ID;
     const members = this.rooms.get(preferred);
     if (!members || members.size < MAX_ROOM_PLAYERS) {
       return preferred;
     }
-    for (let idx = 2; idx <= 20; idx += 1) {
-      const candidate = `room_sunshine_${idx}`;
+    const group=preferred.startsWith('room_map_') ? preferred.split('_').slice(0,3).join('_') : 'room_sunshine';
+    for (let idx = 2; ; idx += 1) {
+      const candidate = group+'_'+idx;
       const set = this.rooms.get(candidate);
       if (!set || set.size < MAX_ROOM_PLAYERS) {
         return candidate;
       }
     }
-    return preferred;
   }
 
   private getRoomPlayers(roomId: string): OnlinePlayerState[] {
@@ -148,22 +168,25 @@ export class RoomManager {
     });
   }
 
-  public broadcastUserProfileUpdate(userId: string, nickname: string, avatarId: string, duckId: string): void {
+  public broadcastUserProfileUpdate(userId: string, nickname: string, avatarId: string, duckId: string, duckIds?: string[]): void {
     const session = this.byUser.get(userId);
     if (!session) return;
     session.nickname = nickname;
     session.avatarId = avatarId;
     session.duckId = duckId;
+    session.duckIds = normalizeDuckIds(duckId, duckIds ?? session.duckIds);
     const payload = {
       userId: session.userId,
       nickname: session.nickname,
       avatarId: session.avatarId,
       duckId: session.duckId,
+      duckIds: session.duckIds,
     };
     this.broadcastRoom(session.roomId, 'player:updateProfile', payload);
     this.broadcastRoom(session.roomId, 'duck:changeSkin', {
       userId: session.userId,
       duckId: session.duckId,
+      duckIds: session.duckIds,
     });
   }
 
@@ -173,6 +196,7 @@ export class RoomManager {
 
   public unregisterTransport(clientId: string): void {
     this.removeClient(clientId);
+    this.pairs.leave(clientId);
     this.transports.delete(clientId);
   }
 
@@ -183,6 +207,45 @@ export class RoomManager {
     ack?: (resp: unknown) => void
   ): void {
     switch (eventName) {
+      case 'wardrobe:operation': {
+        const player=this.byClient.get(clientId);
+        if(!player){ack?.({ok:false,error:'请先进入房间'});break}
+        try{
+          const result = wardrobeTransaction(player.userId,payload as unknown as import('./wardrobe.js').WardrobeRequest);
+          if(result.ok && player.waistId !== (result.equippedWaist ?? null)){
+            player.waistId = result.equippedWaist ?? null;
+            this.broadcastRoom(player.roomId, 'player:waist', {
+              userId: player.userId, waistId: player.waistId,
+            }, clientId);
+          }
+          ack?.(result);
+        }catch{ack?.({ok:false,error:'结算暂时失败，请重试'});}
+        break;
+      }
+      case 'pair:action': {
+        const participant=this.byClient.get(clientId);
+        const result=participant?this.pairs.handle(participant,payload):{ok:false,error:'请先进入房间'};
+        ack?.(result);
+        break;
+      }
+      case 'travel:weather': {
+        const session=this.byClient.get(clientId);
+        const kind=String(payload.weather);
+        if(session && ['clear','rain','storm','snow'].includes(kind)){
+          this.weather.set(session.roomId,kind);
+          this.broadcastRoom(session.roomId,'travel:weather',{roomId:session.roomId,weather:kind});
+        }
+        break;
+      }
+      case 'travel:sync': {
+        const session=this.byClient.get(clientId);
+        if(!session||!getUserById(session.userId)){ack?.({ok:false});break;}
+        try {
+          const stamps=(payload?.stamps ?? {}) as Record<string,string>;
+          ack?.(syncJourney(session.userId,stamps,payload.warm===true && session.roomId.split('_')[2]==='map6',payload.snapshot,payload.items,payload.story===true));
+        } catch {ack?.({ok:false});}
+        break;
+      }
       case 'player:join':
         this.onPlayerJoin(clientId, payload, ack);
         break;
@@ -230,6 +293,7 @@ export class RoomManager {
     });
 
     const events = [
+      'wardrobe:operation','pair:action','travel:weather','travel:sync',
       'player:join',
       'player:move',
       'player:updateProfile',
@@ -281,6 +345,7 @@ export class RoomManager {
     const duckId =
       dbUser?.duck_id ??
       (isValidDuckId(String(payload?.duckId ?? '')) ? String(payload?.duckId) : 'duck_01_snow');
+    const duckIds = normalizeDuckIds(duckId, dbUser?.duck_ids?.length ? dbUser.duck_ids : payload?.duckIds);
 
     const session: OnlinePlayerState = {
       clientId,
@@ -290,6 +355,8 @@ export class RoomManager {
       nickname,
       avatarId,
       duckId,
+      duckIds,
+      waistId: getEquippedWaist(userId),
       roomId,
       x: startX,
       y: startY,
@@ -299,8 +366,7 @@ export class RoomManager {
 
     const oldSession = this.byUser.get(userId);
     if (oldSession && oldSession.clientId !== clientId) {
-      this.byClient.delete(oldSession.clientId);
-      this.rooms.get(oldSession.roomId)?.delete(oldSession.clientId);
+      this.removeClient(oldSession.clientId);
     }
 
     this.byClient.set(clientId, session);
@@ -311,7 +377,12 @@ export class RoomManager {
     this.rooms.get(roomId)!.add(clientId);
 
     const roomPlayers = this.getRoomPlayers(roomId);
+    if(!this.weather.has(roomId)) {
+      const initial=String(payload.weather);
+      this.weather.set(roomId,['snow','rain','storm'].includes(initial)?initial:'clear');
+    }
     const snapshot = {
+      waist:true,travel:true,weather:this.weather.get(roomId),
       roomId,
       onlineCount: roomPlayers.length,
       players: roomPlayers.map((p) => ({
@@ -320,6 +391,7 @@ export class RoomManager {
         nickname: p.nickname,
         avatarId: p.avatarId,
         duckId: p.duckId,
+        duckIds: p.duckIds, waistId: p.waistId,
         x: p.x,
         y: p.y,
         dir: p.dir,
@@ -337,6 +409,7 @@ export class RoomManager {
         nickname: session.nickname,
         avatarId: session.avatarId,
         duckId: session.duckId,
+        duckIds: session.duckIds, waistId: session.waistId,
         x: session.x,
         y: session.y,
         dir: session.dir,
@@ -396,6 +469,18 @@ export class RoomManager {
       session.duckYaw = Number(payload.duckYaw);
       out.duckYaw = session.duckYaw;
     }
+    if (Array.isArray(payload?.ducks)) {
+      const ducks = (payload.ducks as Array<Record<string, unknown>>)
+        .filter((d) => d && Number.isFinite(Number(d.x)) && Number.isFinite(Number(d.z)))
+        .slice(0, 9)
+        .map((d) => ({
+          x: Number(d.x),
+          z: Number(d.z),
+          ...(Number.isFinite(Number(d.yaw)) ? { yaw: Number(d.yaw) } : {}),
+        }));
+      session.ducks = ducks;
+      out.ducks = ducks;
+    }
 
     this.broadcastRoom(session.roomId, 'player:move', out, clientId);
   }
@@ -407,10 +492,11 @@ export class RoomManager {
       return;
     }
 
-    const patch: { nickname?: string; avatarId?: string; duckId?: string } = {};
+    const patch: { nickname?: string; avatarId?: string; duckId?: string; duckIds?: unknown } = {};
     if (payload?.nickname !== undefined) patch.nickname = String(payload.nickname);
     if (payload?.avatarId !== undefined) patch.avatarId = String(payload.avatarId);
     if (payload?.duckId !== undefined) patch.duckId = String(payload.duckId);
+    if (payload?.duckIds !== undefined) patch.duckIds = payload.duckIds;
 
     const dbUser = getUserById(session.userId);
     if (dbUser) {
@@ -422,6 +508,7 @@ export class RoomManager {
       session.nickname = res.user.nickname;
       session.avatarId = res.user.avatar_id;
       session.duckId = res.user.duck_id;
+      session.duckIds = res.user.duck_ids;
     } else {
       if (patch.nickname) session.nickname = patch.nickname.trim().slice(0, 12) || session.nickname;
       if (patch.avatarId) {
@@ -431,6 +518,7 @@ export class RoomManager {
       if (patch.duckId && isValidDuckId(patch.duckId)) {
         session.duckId = patch.duckId;
       }
+      session.duckIds = normalizeDuckIds(session.duckId, patch.duckIds ?? session.duckIds);
     }
 
     const broadcastPayload = {
@@ -438,11 +526,13 @@ export class RoomManager {
       nickname: session.nickname,
       avatarId: session.avatarId,
       duckId: session.duckId,
+      duckIds: session.duckIds,
     };
     this.broadcastRoom(session.roomId, 'player:updateProfile', broadcastPayload);
     this.broadcastRoom(session.roomId, 'duck:changeSkin', {
       userId: session.userId,
       duckId: session.duckId,
+      duckIds: session.duckIds,
     });
     ack?.({ ok: true, ...broadcastPayload });
   }
@@ -459,21 +549,24 @@ export class RoomManager {
       return;
     }
     if (getUserById(session.userId)) {
-      updateUserProfile(session.userId, { duckId });
+      updateUserProfile(session.userId, { duckId, duckIds: payload?.duckIds });
     }
     session.duckId = duckId;
+    session.duckIds = normalizeDuckIds(duckId, payload?.duckIds ?? session.duckIds);
     const profilePayload = {
       userId: session.userId,
       nickname: session.nickname,
       avatarId: session.avatarId,
       duckId: session.duckId,
+      duckIds: session.duckIds,
     };
     this.broadcastRoom(session.roomId, 'player:updateProfile', profilePayload);
     this.broadcastRoom(session.roomId, 'duck:changeSkin', {
       userId: session.userId,
       duckId: session.duckId,
+      duckIds: session.duckIds,
     });
-    ack?.({ ok: true, duckId });
+    ack?.({ ok: true, duckId, duckIds: session.duckIds });
   }
 
   private onPlayerEmote(clientId: string, payload: Record<string, unknown>, ack?: (resp: unknown) => void): void {
@@ -629,6 +722,10 @@ export class RoomManager {
       return;
     }
 
+    const mapNumber=Number(/^room_map_map([0-9]+)/.exec(target.roomId)?.[1]??1);
+    if(typeof payload.limit==='number' && mapNumber>payload.limit){
+      ack?.({ok:false,error:'完成前一站旅程后就能去找好友了'});return;
+    }
     const isPointSafe = (wx: number, wy: number): boolean => {
       if (wx < 80 || wx > WORLD_WIDTH - 80 || wy < 120 || wy > WORLD_HEIGHT - 70) return false;
       const fdx = wx - 1200;
@@ -661,6 +758,11 @@ export class RoomManager {
       }
     }
 
+    if (target.roomId.startsWith('room_map_')) {
+      destX=target.x;
+      destY=target.y;
+    }
+    this.pairs.leave(clientId,false);
     if (target.roomId !== session.roomId) {
       const oldRoom = this.rooms.get(session.roomId);
       oldRoom?.delete(clientId);
@@ -677,7 +779,7 @@ export class RoomManager {
 
       const newPlayers = this.getRoomPlayers(target.roomId);
       this.emitToClient(clientId, 'room:snapshot', {
-        roomId: target.roomId,
+        roomId: target.roomId, waist:true,travel:true,weather:this.weather.get(target.roomId),
         onlineCount: newPlayers.length,
         players: newPlayers.map((p) => ({
           userId: p.userId,
@@ -685,6 +787,7 @@ export class RoomManager {
           nickname: p.nickname,
           avatarId: p.avatarId,
           duckId: p.duckId,
+          duckIds: p.duckIds, waistId: p.waistId,
           x: p.x,
           y: p.y,
           dir: p.dir,
@@ -700,6 +803,7 @@ export class RoomManager {
           nickname: session.nickname,
           avatarId: session.avatarId,
           duckId: session.duckId,
+          duckIds: session.duckIds, waistId: session.waistId,
           x: destX,
           y: destY,
           dir: session.dir,
@@ -739,6 +843,7 @@ export class RoomManager {
   }
 
   private removeClient(clientId: string): void {
+    this.pairs.leave(clientId,false);
     const session = this.byClient.get(clientId);
     if (!session) return;
     this.byClient.delete(clientId);
@@ -751,6 +856,7 @@ export class RoomManager {
       const remaining = roomSet.size;
       if (remaining === 0) {
         this.rooms.delete(session.roomId);
+        this.weather.delete(session.roomId);
       }
       this.broadcastRoom(session.roomId, 'player:left', {
         userId: session.userId,

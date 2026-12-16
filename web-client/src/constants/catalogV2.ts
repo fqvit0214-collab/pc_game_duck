@@ -161,6 +161,8 @@ export function createInitialV2Save(
     equippedAvatarId,
     ownedDucks: ['duck_001'],
     ownedAvatars: ['avatar_001'],
+    ownedWaist: [],
+    equippedWaist: null,
     ownedFurniture: FURNITURE_CATALOG_V2.filter((f) => f.price === 0).map((f) => f.id),
     home: createDefaultHomeState(),
   };

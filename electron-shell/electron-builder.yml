@@ -1,8 +1,8 @@
-appId: com.ducktown.client
-productName: 鸭鸭小镇
+appId: com.ducktown.client.journeydev
+productName: 鸭鸭小镇旅行开发版
 copyright: Copyright © 2026 Duck Town
 electronVersion: "32.3.3"
-electronDist: "../node_modules/electron/dist"
+electronDist: "node_modules/electron/dist"
 npmRebuild: false
 asar: true
 directories:
@@ -34,7 +34,7 @@ nsis:
   unicode: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: 鸭鸭小镇
+  shortcutName: 鸭鸭小镇旅行开发版
   artifactName: "鸭鸭小镇-Setup-${version}.exe"
 portable:
   useZip: true

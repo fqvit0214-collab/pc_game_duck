@@ -12,6 +12,12 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     assetsDir: 'bundle',
+    rollupOptions: {
+      output: {
+        entryFileNames: 'bundle/journey.js',
+        assetFileNames: 'bundle/[name][extname]',
+      },
+    },
     sourcemap: false,
   },
 });

@@ -27,18 +27,14 @@ body,
 canvas { touch-action: none; }
 
 .glass-panel {
-  background: linear-gradient(145deg, rgba(255, 252, 239, 0.78), rgba(255, 244, 216, 0.58));
-  backdrop-filter: blur(16px) saturate(1.08);
-  -webkit-backdrop-filter: blur(16px) saturate(1.08);
+  background: linear-gradient(145deg, rgba(255, 252, 239, 0.94), rgba(255, 244, 216, 0.86));
   border: 1px solid rgba(255, 255, 255, 0.72);
   outline: 1px solid rgba(205, 156, 82, 0.24);
   box-shadow: 0 10px 28px rgba(87, 55, 22, 0.14), 0 2px 0 rgba(255, 255, 255, 0.58) inset, inset 0 -1px 0 rgba(214, 163, 93, 0.16);
 }
 
 .glass-topbar {
-  background: linear-gradient(180deg, rgba(255, 252, 241, 0.82), rgba(255, 245, 221, 0.64));
-  backdrop-filter: blur(18px) saturate(1.1);
-  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  background: linear-gradient(180deg, #fffcf1, #fff5dd);
   border-bottom: 1px solid rgba(196, 143, 73, 0.28);
   box-shadow: 0 5px 18px rgba(73, 47, 21, 0.11), inset 0 -1px 0 rgba(255, 255, 255, 0.68);
 }

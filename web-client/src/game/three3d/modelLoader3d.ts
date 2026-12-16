@@ -99,6 +99,7 @@ export class SkeletalAnimController3D {
 }
 
 export interface AvatarRig3D {
+  waist?: THREE.Group;
   root: THREE.Group;
   bodyGroup: THREE.Group;
   headPivot: THREE.Group;

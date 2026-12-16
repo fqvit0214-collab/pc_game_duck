@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { batchRig } from './batchRig';
 import { resolveDuckVisualSkin } from '../../../constants/catalogV2';
 import type { V2DuckSkin } from '../../../types/game';
 
@@ -792,6 +793,13 @@ function addGroundShadow(root: THREE.Group): void {
   shadow.position.y = 0.003;
   shadow.renderOrder = 1;
   root.add(shadow);
+  const contactGeo = new THREE.PlaneGeometry(0.3, 0.22);
+  contactGeo.rotateX(-Math.PI / 2);
+  const contactMat = new THREE.MeshBasicMaterial({ map: getGroundShadowTexture(), transparent: true, opacity: 0.4, depthWrite: false });
+  const contact = new THREE.Mesh(contactGeo, contactMat);
+  contact.position.y = 0.006;
+  contact.renderOrder = 2;
+  root.add(contact);
 }
 
 function createAuraRing(color: string, radius: number): THREE.Mesh {
@@ -1361,23 +1369,27 @@ export function buildDuckProceduralRig(duckId: string, baseGlbId: string): Proce
   const leftEye = addActorMesh(headPivot, eyeGeo, eyeMaterial, [0.070, 0.082, 0.138], [0.027, 0.034, 0.021], [0, 0.42, 0]);
   const rightEye = addActorMesh(headPivot, eyeGeo, eyeMaterial.clone(), [-0.070, 0.082, 0.138], [0.027, 0.034, 0.021], [0, -0.42, 0]);
 
-  addActorMesh(leftEye, mainGlintGeo, catchlightMat, [-0.28, 0.34, 0.85], [0.34, 0.28, 0.22]);
-  addActorMesh(leftEye, subGlintGeo, catchlightMat, [0.28, -0.30, 0.88], [0.16, 0.14, 0.15]);
-  addActorMesh(rightEye, mainGlintGeo, catchlightMat, [-0.28, 0.34, 0.85], [0.34, 0.28, 0.22]);
-  addActorMesh(rightEye, subGlintGeo, catchlightMat, [0.28, -0.30, 0.88], [0.16, 0.14, 0.15]);
+  const glintL1 = addActorMesh(leftEye, mainGlintGeo, catchlightMat, [-0.28, 0.34, 0.85], [0.34, 0.28, 0.22]);
+  const glintL2 = addActorMesh(leftEye, subGlintGeo, catchlightMat, [0.28, -0.30, 0.88], [0.16, 0.14, 0.15]);
+  const glintR1 = addActorMesh(rightEye, mainGlintGeo, catchlightMat, [-0.28, 0.34, 0.85], [0.34, 0.28, 0.22]);
+  const glintR2 = addActorMesh(rightEye, subGlintGeo, catchlightMat, [0.28, -0.30, 0.88], [0.16, 0.14, 0.15]);
+  for (const glint of [glintL1, glintL2, glintR1, glintR2]) glint.userData.blinkHide = true;
 
   // 7. Wide rounded glossy duck bill + tiny nostrils + gentle lower bill
   const upperBillMat = createMaterial(beakColor, 0.34, 0.02);
   addActorMesh(headPivot, createUpperBillGeometry(), upperBillMat, [0, 0.034, 0.156]);
-  addSphere(headPivot, mixHex(beakColor, '#D46A1A', 0.22), [0, 0.015, 0.150], [0.038, 0.010, 0.034], 7, 0.38);
+  addSphere(headPivot, mixHex(beakColor, '#D46A1A', 0.22), [0, 0.015, 0.150], [0.038, 0.010, 0.034], 7, 0.38).name='lowerBill';
   const nostrilColor = mixHex(beakColor, '#3B1E08', 0.55);
   addSphere(headPivot, nostrilColor, [-0.014, 0.044, 0.168], [0.0036, 0.0026, 0.0036], 4, 0.45);
   addSphere(headPivot, nostrilColor, [0.014, 0.044, 0.168], [0.0036, 0.0026, 0.0036], 4, 0.45);
 
   // 8. Hats, scarves, bows, sprouts, ears, and subtle crown tuft on hatless classic ducks
-  addDuckHat(bodyGroup, headPivot, skin.hat || 'none', accentColor, bodyColor);
+  const skinHat=new THREE.Group();
+  skinHat.name='skinHat';
+  headPivot.add(skinHat);
+  addDuckHat(bodyGroup, skinHat, skin.hat || 'none', accentColor, bodyColor);
   if (duckId === 'duck_01_snow' || duckId === 'duck_04_sakura' || duckId === 'duck_07_panda' || duckId === 'duck_09_starry') {
-    addFeatherTuft(headPivot, bodyColor);
+    addFeatherTuft(skinHat, bodyColor);
   }
 
   // 9. Emote halo ring (hidden until 'game' emote)
@@ -1401,6 +1413,7 @@ export function buildDuckProceduralRig(duckId: string, baseGlbId: string): Proce
   const auraColor = skin.rarity === 'UR' ? '#F43F5E' : skin.rarity === 'SSR' ? '#F59E0B' : '#38BDF8';
   const auraRing = addAuraExtras(root, skin, auraColor);
   addGroundShadow(root);
+  batchRig(root,[leftEye,rightEye,haloRing]);
 
   return {
     root,

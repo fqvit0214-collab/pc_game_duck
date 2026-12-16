@@ -17,6 +17,8 @@ interface CircleObstacle {
 }
 
 interface EllipseObstacle {
+  /** A deck only opens the water obstacle that owns it. */
+  deck?: { x: number; y: number; w: number; h: number };
   kind: 'ellipse';
   cx: number;
   cy: number;
@@ -32,13 +34,15 @@ interface RectObstacle {
   h: number;
 }
 
-type Obstacle = CircleObstacle | EllipseObstacle | RectObstacle;
+export type Obstacle = CircleObstacle | EllipseObstacle | RectObstacle;
 
 export const WORLD_OBSTACLES: Obstacle[] = [
   // Central Duck Fountain
   { kind: 'circle', cx: 1200, cy: 812, r: 86 },
   // Lotus Duck Pond water body
   { kind: 'ellipse', cx: 470, cy: 1135, rx: 205, ry: 114 },
+  // Paddling pool deep center only; shallow ring stays walkable for wading
+  { kind: 'ellipse', cx: 1490, cy: 872, rx: 64, ry: 44 },
   // 4 Buildings (main body footprint; front door area at y + 55 remains walkable)
   { kind: 'rect', x: 615, y: 210, w: 210, h: 145 }, // bakery
   { kind: 'rect', x: 1095, y: 210, w: 210, h: 145 }, // toyshop
@@ -46,7 +50,59 @@ export const WORLD_OBSTACLES: Obstacle[] = [
   { kind: 'rect', x: 1735, y: 940, w: 210, h: 145 }, // arcade
 ];
 
+export const TOWN_OBSTACLES: Obstacle[] = [...WORLD_OBSTACLES];
+
+export interface IslandGround { islands:number[][]; bridges:number[][] }
+let activeGround:IslandGround | undefined;
+function onIslandOrBridge(map:IslandGround,x:number,y:number) {
+  if (map.islands.some(([a,b,r])=>Math.hypot(a-x,b-y)<=r)) return true;
+  return map.bridges.some(([a,b,c,d,width])=>{
+    const dx=c-a, dy=d-b;
+    const k=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy)));
+    return Math.hypot(a+k*dx-x,b+k*dy-y)<=width/2;
+  });
+}
+// The full segment must be covered by the union of the islands and bridge strips.
+// Both bridge endpoints are island centers, so their rounded ends are already covered.
+function fullySupported(map:IslandGround,a:GridPoint,b:GridPoint) {
+  const ranges:number[][]=[];
+  const dx=b.x-a.x,dy=b.y-a.y;
+  const d2=dx*dx+dy*dy;
+  if(d2===0)return onIslandOrBridge(map,a.x,a.y);
+  for(const [x,y,r] of map.islands) {
+    const u=a.x-x,v=a.y-y;
+    const k=u*dx+v*dy;
+    const disc=k*k-d2*(u*u+v*v-r*r);
+    if(disc>=0)ranges.push([(-k-Math.sqrt(disc))/d2,(-k+Math.sqrt(disc))/d2]);
+  }
+  for(const [x,y,x1,y1,width] of map.bridges) {
+    const length=Math.hypot(x1-x,y1-y);
+    const ux=(x1-x)/length,uy=(y1-y)/length;
+    let t0=0,t1=1;
+    for(const [vx,vy,min,max] of [[ux,uy,0,length],[-uy,ux,-width/2,width/2]]) {
+      const pos=(a.x-x)*vx+(a.y-y)*vy;
+      const slope=dx*vx+dy*vy;
+      if(Math.abs(slope)<1e-9) {
+        if(pos<min || pos>max)t0=2;
+        continue;
+      }
+      const tA=(min-pos)/slope,tB=(max-pos)/slope;
+      t0=Math.max(t0,Math.min(tA,tB));
+      t1=Math.min(t1,Math.max(tA,tB));
+    }
+    if(t0<=t1)ranges.push([t0,t1]);
+  }
+  let covered=0;
+  for(const [lo,hi] of ranges.sort((p,q)=>p[0]-q[0])){
+    if(lo>covered+1e-8)break;
+    covered=Math.max(covered,hi);
+    if(covered>=1-1e-8)return true;
+  }
+  return false;
+}
+
 function isWorldPointBlocked(wx: number, wy: number): boolean {
+  if(activeGround && !onIslandOrBridge(activeGround,wx,wy))return true;
   if (wx < 65 || wx > WORLD_WIDTH - 65 || wy < 105 || wy > WORLD_HEIGHT - 55) {
     return true;
   }
@@ -56,6 +112,8 @@ function isWorldPointBlocked(wx: number, wy: number): boolean {
       const dy = wy - obs.cy;
       if (dx * dx + dy * dy <= obs.r * obs.r) return true;
     } else if (obs.kind === 'ellipse') {
+      const deck = obs.deck;
+      if (deck && wx >= deck.x && wx <= deck.x + deck.w && wy >= deck.y && wy <= deck.y + deck.h) continue;
       const nx = (wx - obs.cx) / obs.rx;
       const ny = (wy - obs.cy) / obs.ry;
       if (nx * nx + ny * ny <= 1) return true;
@@ -85,6 +143,18 @@ for (let row = 0; row < GRID_ROWS; row += 1) {
     const cx = col * CELL_SIZE + CELL_SIZE / 2;
     const cy = row * CELL_SIZE + CELL_SIZE / 2;
     blockedGrid[row * GRID_COLS + col] = isCellCenterBlockedWithClearance(cx, cy) ? 1 : 0;
+  }
+}
+
+export function rebuildWorldObstacles(list: Obstacle[], ground?:IslandGround): void {
+  activeGround=ground;
+  WORLD_OBSTACLES.splice(0, WORLD_OBSTACLES.length, ...list);
+  for (let row = 0; row < GRID_ROWS; row += 1) {
+    for (let col = 0; col < GRID_COLS; col += 1) {
+      const cx = col * CELL_SIZE + CELL_SIZE / 2;
+      const cy = row * CELL_SIZE + CELL_SIZE / 2;
+      blockedGrid[row * GRID_COLS + col] = isCellCenterBlockedWithClearance(cx, cy) ? 1 : 0;
+    }
   }
 }
 
@@ -135,7 +205,8 @@ function findNearestWalkableCell(col: number, row: number): { col: number; row: 
   return { col: Math.floor(1200 / CELL_SIZE), row: Math.floor(960 / CELL_SIZE) };
 }
 
-function hasLineOfSight(a: GridPoint, b: GridPoint): boolean {
+export function hasLineOfSight(a: GridPoint, b: GridPoint): boolean {
+  if(activeGround && !fullySupported(activeGround,a,b))return false;
   if (isWorldPointBlocked(a.x, a.y) || isWorldPointBlocked(b.x, b.y)) {
     return false;
   }
@@ -212,9 +283,7 @@ export function findSmoothPath(
     ? { x: startX, y: startY }
     : snapToWalkableWorld(startX, startY);
 
-  if (Math.hypot(safeGoal.x - startPt.x, safeGoal.y - startPt.y) < 10) {
-    return [safeGoal];
-  }
+
 
   // Fast path: clear straight line of sight
   if (hasLineOfSight(startPt, safeGoal)) {
@@ -299,9 +368,7 @@ export function findSmoothPath(
     }
   }
 
-  if (!reached) {
-    return [safeGoal];
-  }
+  if (!reached) return [];
 
   const rawPoints: GridPoint[] = [];
   let trace = goalIdx;
@@ -335,5 +402,6 @@ export function findSmoothPath(
     i = furthest + 1;
   }
 
-  return smoothed.length > 0 ? smoothed : [safeGoal];
+  if (smoothed.some((p,i)=>!hasLineOfSight(i?smoothed[i-1]:startPt,p))) return [];
+  return smoothed;
 }

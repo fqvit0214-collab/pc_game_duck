@@ -41,7 +41,7 @@ export async function apiGetUser(serverUrl: string, userId: string): Promise<Use
 export async function apiUpdateProfile(
   serverUrl: string,
   userId: string,
-  patch: { nickname?: string; avatar_id?: string; duck_id?: string }
+  patch: { nickname?: string; avatar_id?: string; duck_id?: string; duck_ids?: string[] }
 ): Promise<UserProfile> {
   const res = await requestJson<{ ok: true; user: UserProfile }>(serverUrl, '/api/user/profile', {
     method: 'PATCH',

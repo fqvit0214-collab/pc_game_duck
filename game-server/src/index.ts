@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import express from 'express';
 import cors from 'cors';
 import { Server as SocketIOServer } from 'socket.io';
@@ -19,6 +20,7 @@ import {
   getUserById,
   petOwnDuck,
   purchaseShopItem,
+  marketRequest,
   respondFriendRequest,
   submitMinigameScore,
   updateUserProfile,
@@ -26,6 +28,7 @@ import {
 import { RoomManager } from './roomManager.js';
 import { attachNativeWsBridge } from './wsBridge.js';
 
+const {version}=createRequire(import.meta.url)('../package.json');
 const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || '127.0.0.1';
 
@@ -51,7 +54,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'duck-town-game-server',
-    version: '0.2.0',
+    version,
     v2Features: true,
     engine3d: true,
     catalogV2Version: '2.0.0',
@@ -102,6 +105,8 @@ app.patch('/api/user/profile', (req, res) => {
     avatarId: req.body?.avatarId,
     duck_id: req.body?.duck_id,
     duckId: req.body?.duckId,
+    duck_ids: req.body?.duck_ids,
+    duckIds: req.body?.duckIds,
   });
   if (!result.ok) {
     res.status(result.status).json({ ok: false, error: result.error });
@@ -111,7 +116,8 @@ app.patch('/api/user/profile', (req, res) => {
     result.user.id,
     result.user.nickname,
     result.user.avatar_id,
-    result.user.duck_id
+    result.user.duck_id,
+    result.user.duck_ids
   );
   res.json({ ok: true, user: result.user });
 });
@@ -204,6 +210,16 @@ app.post('/api/friends/respond', (req, res) => {
   res.json({ ok: true, accepted: result.accepted });
 });
 
+app.post('/api/market', (req,res)=>{
+  try {
+    const result=marketRequest(String(req.body?.userId??''),req.body?.order);
+    if(!result){res.status(404).json({error:'玩家不存在'});return;}
+    res.json(result);
+  }catch{
+    res.status(400).json({error:'请核实订单后再试'});
+  }
+});
+
 app.post('/api/shop/buy', (req, res) => {
   const userId = String(req.body?.userId ?? '').trim();
   const itemId = String(req.body?.itemId ?? '').trim();
@@ -255,6 +271,9 @@ function shutdown() {
     });
   });
 }
+
+// The integration harness imports these handles to run the compiled server in isolation.
+export { app, io, httpServer, nativeWss, closeDatabase };
 
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

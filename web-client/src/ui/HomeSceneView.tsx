@@ -1,3 +1,6 @@
+import {aim,pose,tick,touchHome,useStage,stopAction} from '../market/session';
+import {paintHome} from '../market/paint';
+import { useView } from '../game/preferences';
 import { useEffect, useRef, useState } from 'react';
 import {
   findV2ActionMeta,
@@ -305,6 +308,14 @@ export function HomeSceneView() {
       applyV2ActionInHome(kind, id);
     });
 
+    const onPlace=(event:Event)=>{
+      const {x,y}=(event as CustomEvent).detail;
+      const {player,duck}=actorRef.current;
+      player.tx=Math.min(994,Math.max(72,x<825?x+38:x-118));player.ty=y-20;
+      player.act='pet';player.actTimer=65;duck.act='hop';duck.actTimer=46;
+      spawnHomeParticles(x,y-20,'star',5);
+    };
+    window.addEventListener('town-place',onPlace);
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -313,6 +324,9 @@ export function HomeSceneView() {
     const onKeyUp = (e: KeyboardEvent) => {
       actorRef.current.keys[e.key.toLowerCase()] = false;
     };
+    const clear=()=>{actorRef.current.keys={}};
+    const off=useView.subscribe(value=>{if(value.album)clear()});
+    window.addEventListener('blur',clear);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
@@ -334,6 +348,7 @@ export function HomeSceneView() {
           selectedFurnUid: s.selectedFurnUid,
           placements: s.home.placements,
           equippedAvatarId: s.user.avatar_id,
+          equippedWaist: s.equippedWaist,
           equippedDuckId: s.user.duck_id,
           playerPos: {
             x: Math.round(actorRef.current.player.x),
@@ -382,7 +397,7 @@ export function HomeSceneView() {
           // Update movement
           let dx = 0;
           let dy = 0;
-          if (!store.activeModal) {
+          if (!store.activeModal && !useView.getState().album) {
             if (keys['w'] || keys['arrowup']) dy -= 1;
             if (keys['s'] || keys['arrowdown']) dy += 1;
             if (keys['a'] || keys['arrowleft']) dx -= 1;
@@ -439,8 +454,15 @@ export function HomeSceneView() {
             if (pt.life <= 0) particles.splice(i, 1);
           }
 
+          const action=tick(performance.now(),dx!==0||dy!==0);
+          const duckEating=action?.target==='duck';
+          const playerEating=action?.target==='player';
+          if(action){player.tx=player.x;player.ty=player.y;}
+          const face=pose(action?.frame??0);
+          const skin=resolveDuckVisualSkin(store.user.duck_id);
           transformRef.current = drawHomeSceneCanvas({
             ctx,
+            focus:action?(duckEating?duck:player):undefined,
             viewW: vw,
             viewH: vh,
             t: performance.now() / 1000,
@@ -451,24 +473,26 @@ export function HomeSceneView() {
               x: player.x,
               y: player.y,
               walkPhase: player.walkPhase,
-              expr: player.expr,
-              act: player.act,
-              bubble: player.bubbleTimer > 0 ? player.bubble : '',
-              name: store.user.nickname,
+              expr: playerEating?(face.swallow>.3?'love':'happy'):player.expr,
+              act: playerEating?'pet':player.act,
+              bubble: !action&&player.bubbleTimer > 0 ? player.bubble : '',
+              name: action?'':store.user.nickname,
               skin: resolveAvatarVisualSkin(store.user.avatar_id),
+              waistId: store.equippedWaist,
             },
             duck: {
               x: duck.x,
               y: duck.y,
               waddle: duck.waddle,
               dir: duck.dir,
-              expr: duck.expr,
-              act: duck.act,
-              bubble: duck.bubbleTimer > 0 ? duck.bubble : '',
-              skin: resolveDuckVisualSkin(store.user.duck_id),
+              expr: duckEating?(face.open>.24?'quack':face.swallow>.3?'love':'happy'):duck.expr,
+              act: duckEating?'idle':duck.act,
+              bubble: !action&&duck.bubbleTimer > 0 ? duck.bubble : '',
+              skin: store.market.worn.hat?{...skin,hat:'none'}:skin,
             },
             particles,
           });
+          paintHome(ctx,transformRef.current,store.market,player,duck,action);
         }
       }
       rafId = window.requestAnimationFrame(renderLoop);
@@ -476,7 +500,11 @@ export function HomeSceneView() {
     rafId = window.requestAnimationFrame(renderLoop);
 
     return () => {
+      window.removeEventListener('town-place',onPlace);
+      useStage.setState({preview:null,selected:''});
       unsubV2();
+      off();
+      window.removeEventListener('blur',clear);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.cancelAnimationFrame(rafId);
@@ -500,6 +528,11 @@ export function HomeSceneView() {
     const pt = toHomePoint(e.clientX, e.clientY);
     const store = useGameStore.getState();
 
+    if(useStage.getState().action){stopAction();return;}
+    if(!store.decorateMode&&touchHome(pt.x,pt.y)){
+      if(useStage.getState().preview)e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
     // Hit test furniture top-down
     for (let i = store.home.placements.length - 1; i >= 0; i -= 1) {
       const p = store.home.placements[i];
@@ -533,6 +566,10 @@ export function HomeSceneView() {
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if(useStage.getState().preview&&e.buttons===1){
+      const pt=toHomePoint(e.clientX,e.clientY);
+      aim(pt.x,pt.y);return;
+    }
     if (!draggingRef.current || !useGameStore.getState().decorateMode) return;
     const pt = toHomePoint(e.clientX, e.clientY);
     useGameStore
@@ -580,10 +617,11 @@ export function HomeSceneView() {
         >
           🏡 温馨小家 ({HOME_WIDTH}×{HOME_HEIGHT})
         </span>
+        <button type="button" data-testid="home-bag" className="btn-cute glass-panel rounded-full px-3 py-1 text-xs font-bold" onClick={()=>useGameStore.getState().setActiveModal('shop','bag')}>🎒 背包</button>
         <button
           type="button"
           data-testid="btn-decorate-mode"
-          onClick={() => toggleDecorateMode()}
+          onClick={() => {useStage.setState({preview:null,selected:''});toggleDecorateMode();}}
           className={`btn-cute rounded-full px-3 py-1 text-xs font-extrabold border cursor-pointer ${
             decorateMode
               ? 'bg-emerald-500 text-white border-emerald-600'

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { batchRig } from './batchRig';
 import { resolveAvatarVisualSkin } from '../../../constants/catalogV2';
 import type { V2AvatarSkin } from '../../../types/game';
 
@@ -509,9 +510,16 @@ function addGroundShadow(root: THREE.Group): void {
   geometry.rotateX(-Math.PI / 2);
   const material = new THREE.MeshBasicMaterial({ map: getGroundShadowTexture(), transparent: true, depthWrite: false });
   const shadow = new THREE.Mesh(geometry, material);
-  shadow.position.y = 0.02;
+  shadow.position.y = 0.005;
   shadow.renderOrder = 1;
   root.add(shadow);
+  const contactGeo = new THREE.PlaneGeometry(0.4, 0.26);
+  contactGeo.rotateX(-Math.PI / 2);
+  const contactMat = new THREE.MeshBasicMaterial({ map: getGroundShadowTexture(), transparent: true, opacity: 0.45, depthWrite: false });
+  const contact = new THREE.Mesh(contactGeo, contactMat);
+  contact.position.y = 0.007;
+  contact.renderOrder = 2;
+  root.add(contact);
 }
 
 function createAuraRing(color: string, radius: number): THREE.Mesh {
@@ -605,9 +613,11 @@ function addChibiFace(headPivot: THREE.Group, hairColor: string): THREE.Object3D
       [0, 0, -sideSign * 0.08]
     );
     // Primary upper-left catchlight
-    addActorMesh(eyeGroup, new THREE.SphereGeometry(1, 4, 3), catchMaterial, [-0.015, 0.022, 0.011], [0.016, 0.019, 0.004]);
+    const glint1 = addActorMesh(eyeGroup, new THREE.SphereGeometry(1, 4, 3), catchMaterial, [-0.015, 0.022, 0.011], [0.016, 0.019, 0.004]);
+    glint1.userData.blinkHide = true;
     // Secondary tiny sparkle
-    addActorMesh(eyeGroup, new THREE.SphereGeometry(1, 4, 3), catchMaterial, [0.014, -0.018, 0.011], [0.008, 0.009, 0.003]);
+    const glint2 = addActorMesh(eyeGroup, new THREE.SphereGeometry(1, 4, 3), catchMaterial, [0.014, -0.018, 0.011], [0.008, 0.009, 0.003]);
+    glint2.userData.blinkHide = true;
     return eyeGroup;
   };
 
@@ -1520,6 +1530,7 @@ export function buildAvatarProceduralRig(avatarId: string, baseGlbId: string): P
   const auraColor = skin.rarity === 'UR' ? '#F43F5E' : skin.rarity === 'SSR' ? '#F59E0B' : '#A855F7';
   const auraRing = addAuraExtras(root, bodyGroup, headPivot, skin, auraColor);
   addGroundShadow(root);
+  batchRig(root,blinkTargets);
 
   return {
     root,

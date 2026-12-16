@@ -2,6 +2,9 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, protocol } = requi
 const path = require('node:path');
 const fs = require('node:fs');
 
+// Packaged smoke test: a new, explicitly selected user-data directory and loopback server.
+const checkRelease=process.argv.includes('--check-journey-release') &&
+  process.argv.some(v=>v.startsWith('--user-data-dir=')) && process.env.ALLOW_MULTI_INSTANCE==='1';
 const IS_MAC = process.platform === 'darwin';
 const ALLOW_MULTI = process.env.ALLOW_MULTI_INSTANCE === '1';
 const USER_PROFILE = (process.env.USER_PROFILE || '').trim();
@@ -50,6 +53,9 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+if (!USER_PROFILE && app.isPackaged && !process.argv.some(arg=>arg.startsWith('--user-data-dir='))) {
+  app.setPath('userData', path.join(app.getPath('appData'), 'DuckTownJourney050'));
+}
 if (USER_PROFILE) {
   const safeProfile = USER_PROFILE.replace(/[^a-zA-Z0-9_-]/g, '_');
   app.setPath('userData', path.join(app.getPath('appData'), `duck-town-${safeProfile}`));
@@ -203,6 +209,7 @@ function createWindow() {
   const iconPath = resolvePlatformIconPath();
   const titleSuffix = USER_PROFILE ? ` (${USER_PROFILE})` : '';
   const winOpts = {
+    show:!checkRelease,
     width: Number(process.env.DUCK_TOWN_WINDOW_W || 1280),
     height: Number(process.env.DUCK_TOWN_WINDOW_H || 720),
     minWidth: 1024,
@@ -237,6 +244,31 @@ function createWindow() {
     mainWindow.loadURL(DEV_URL);
   } else {
     mainWindow.loadURL('app://duck-town/index.html');
+  }
+
+  if(checkRelease){
+    const target=mainWindow;
+    const wc=target.webContents;
+    const run=async()=>{
+      const expiry=Date.now()+45000;
+      while(Date.now()<expiry){
+        const report=await wc.executeJavaScript(`(()=>{
+          const scene=window.__DUCK_TOWN_SCENE__?.getState();
+          if(!scene?.drawCalls || !scene.connected || !document.querySelector('[data-testid=lead]'))return null;
+          return {build:document.querySelector('meta[name=duck-build]')?.content,entry:location.href,
+            map:scene.currentMap,connected:scene.connected,quality:scene.quality,draws:scene.drawCalls};
+        })()`);
+        if(report){
+          const out=path.join(app.getPath('userData'),'release-check.json');
+          fs.writeFileSync(out,JSON.stringify({...report,version:app.getVersion(),arch:process.arch,
+            packaged:app.isPackaged},null,2),{flag:'wx'});
+          return;
+        }
+        await new Promise(resolve=>setTimeout(resolve,250));
+      }
+      throw new Error('No connection to the test server');
+    };
+    wc.once('did-finish-load',()=>run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>target.close()));
   }
 
   mainWindow.on('closed', () => {

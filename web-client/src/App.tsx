@@ -1,3 +1,5 @@
+import {useStage} from './market/session';
+import {MarketControls} from './market/Controls';
 import { useEffect } from 'react';
 import { Town3DView } from './game/Town3DView';
 import { useGameStore } from './store/useGameStore';
@@ -15,8 +17,17 @@ import { ShopModal } from './ui/ShopModal';
 import { ToastBanner } from './ui/ToastBanner';
 import { TopBar } from './ui/TopBar';
 import { WardrobeV2Modal } from './ui/WardrobeV2Modal';
+import { NpcDialogModal } from './ui/NpcDialogModal';
+import { WildDuckDialogModal } from './ui/WildDuckDialogModal';
+import { MapSelectModal } from './ui/MapSelectModal';
+
+import { PairDesk } from './ui/PairDesk';
+import { TravelDesk } from './ui/TravelDesk';
+import { useView } from './game/preferences';
 
 export function App() {
+  const perform=useStage(s=>!!s.action);
+  const photo=useView(s=>s.photo);
   const activeModal = useGameStore((s) => s.activeModal);
   const sceneMode = useGameStore((s) => s.sceneMode);
   const bootstrap = useGameStore((s) => s.bootstrap);
@@ -34,13 +45,15 @@ export function App() {
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-[#a8dc88]">
-      <TopBar />
-      <main className="relative flex-1 w-full overflow-hidden">
+      {!photo && <TopBar />}
+      <main className="relative flex-1 w-full overflow-hidden" data-market-action={perform}>
         <div className={sceneMode === 'home' ? 'absolute inset-0 invisible pointer-events-none' : 'w-full h-full'}>
           <Town3DView />
         </div>
         {sceneMode === 'home' && <HomeSceneView />}
-        <HudOverlay />
+        {!photo && !perform && <HudOverlay />}
+        <TravelDesk />
+        <PairDesk />
       </main>
 
       {activeModal === 'avatar' && <AvatarModal />}
@@ -51,7 +64,11 @@ export function App() {
       {activeModal === 'help' && <HelpModal />}
       {activeModal === 'gacha' && <GachaModal />}
       {activeModal === 'wardrobe_v2' && <WardrobeV2Modal />}
+      {activeModal === 'npc' && <NpcDialogModal />}
+      {activeModal === 'wildDuck' && <WildDuckDialogModal />}
+      {activeModal === 'maps' && <MapSelectModal />}
 
+      {!photo && <MarketControls />}
       <PlayerPopupCard />
       <EyeCareModal />
       <ToastBanner />

@@ -7,6 +7,8 @@ export interface UserProfile {
   nickname: string;
   avatar_id: string;
   duck_id: string;
+  /** Outing team, lead duck first, at most 3 entries. */
+  duck_ids?: string[];
   coins: number;
   mood: number;
   hunger: number;
@@ -19,14 +21,18 @@ export interface Pose3D {
   duckX?: number;
   duckZ?: number;
   duckYaw?: number;
+  /** Escort duck poses (slots after the lead), at most 2 entries. */
+  ducks?: Array<{ x: number; z: number; yaw?: number }>;
 }
 
 export interface RemotePlayer extends Pose3D {
   userId: string;
   friendCode?: string;
+  waistId?: string|null;
   nickname: string;
   avatarId: string;
   duckId: string;
+  duckIds?: string[];
   x: number;
   y: number;
   dir: WireDir;
@@ -54,7 +60,7 @@ export interface PendingFriendRequest {
   created_at: string;
 }
 
-export type ShopCategory = 'bakery' | 'toyshop' | 'duckshop';
+export type ShopCategory = import('../../../game-server/src/market').Stand | 'bag';
 
 export interface ShopItem {
   id: string;
@@ -107,12 +113,16 @@ export type ModalType =
   | 'help'
   | 'gacha'
   | 'wardrobe_v2'
+  | 'npc'
+  | 'wildDuck'
+  | 'maps'
   | null;
 
 export type SceneMode = 'town' | 'home';
+export type WeatherKind = 'clear' | 'rain' | 'snow' | 'storm';
 export type V2ActionKind = 'combos' | 'humanExpr' | 'humanAct' | 'duckExpr' | 'duckAct';
 export type SkinRarity = 'N' | 'R' | 'SR' | 'SSR' | 'UR';
-export type SkinPoolType = 'duck' | 'avatar';
+export type SkinPoolType = import('../../../game-server/src/wardrobe').Pool;
 
 export interface V2DuckSkin {
   id: string;
@@ -186,21 +196,31 @@ export interface HomeState {
 
 export interface GachaResultItem {
   pool: SkinPoolType;
-  skin: V2DuckSkin | V2AvatarSkin;
+  skin: V2DuckSkin | V2AvatarSkin | import('../../../game-server/src/waist').WaistItem;
   isNew: boolean;
   refund: number;
+  credit?: number;
 }
 
 export interface V2SavePayload {
+  market?: import('../../../game-server/src/market').Bag;
+  marketRecovery?: {mood:number;hunger:number};
+  walletBefore?:number;
+  owner?:string;
+  wishes?:string[];
+  points?:number;
   playerName?: string;
   coins?: number;
   bond: number;
   pity: number;
   scene: SceneMode;
   equippedDuckId: string;
+  outingDuckIds?: string[];
   equippedAvatarId: string;
   ownedDucks: string[];
   ownedAvatars: string[];
+  ownedWaist: string[];
+  equippedWaist: string|null;
   ownedFurniture: string[];
   home: HomeState;
 }

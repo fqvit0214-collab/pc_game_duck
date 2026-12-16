@@ -65,14 +65,30 @@ export function dirToYaw(dir: WireDir | Dir4): number {
   }
 }
 
+export interface WaterZone3D { cx: number; cz: number; rx: number; rz: number; deck?:{x:number;y:number;w:number;h:number} }
+
+const TOWN_WATER_ZONES: WaterZone3D[] = [
+  { cx: -36.5, cz: 16.15, rx: 11.8, rz: 7.3 },
+  { cx: 14.5, cz: 3.0, rx: 6.6, rz: 4.8 },
+];
+let activeWaterZones: WaterZone3D[] = TOWN_WATER_ZONES;
+
+export function setActiveWaterZones(zones: WaterZone3D[]): void {
+  activeWaterZones = zones;
+}
+
+export function resetWaterZonesToTown(): void {
+  activeWaterZones = TOWN_WATER_ZONES;
+}
+
 export function isInPond3D(x3d: number, z3d: number): boolean {
-  // Lotus Pond in 2D: center (470, 1135), rx=205, ry=114 -> 3D: (-36.5, +16.15), rx=10.25, rz=5.7
-  // Include a gentle shallow water shoreline buffer (+1.6m) so the duck visibly wades/swims when visiting the pond!
-  const cx = -36.5;
-  const cz = 16.15;
-  const rx = 11.8;
-  const rz = 7.3;
-  const nx = (x3d - cx) / rx;
-  const nz = (z3d - cz) / rz;
-  return nx * nx + nz * nz <= 1.0;
+  for (const w of activeWaterZones) {
+    const deck=w.deck;
+    if(deck && x3d*20+1200>=deck.x && x3d*20+1200<=deck.x+deck.w &&
+      z3d*20+812>=deck.y && z3d*20+812<=deck.y+deck.h) continue;
+    const nx = (x3d - w.cx) / w.rx;
+    const nz = (z3d - w.cz) / w.rz;
+    if (nx * nx + nz * nz <= 1.0) return true;
+  }
+  return false;
 }

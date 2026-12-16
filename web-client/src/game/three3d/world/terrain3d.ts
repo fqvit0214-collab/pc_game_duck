@@ -66,6 +66,7 @@ function addRoad(
     true
   );
   mesh.name = 'CobblestoneRoad';
+  mesh.renderOrder = 10;
 }
 
 function addSteppingPath(
@@ -134,6 +135,7 @@ export function buildTerrain3D(parent: THREE.Group): Terrain3DResult {
   const groundPlane = new THREE.Mesh(groundGeometry, groundMaterial);
   groundPlane.name = 'GroundPlane';
   groundPlane.receiveShadow = true;
+  groundPlane.renderOrder = 20;
   group.add(groundPlane);
 
   const meadowPatchGeometry = new THREE.CylinderGeometry(1, 1, 0.02, 18);

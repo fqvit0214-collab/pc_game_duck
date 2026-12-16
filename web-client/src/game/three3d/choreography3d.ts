@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import type { DuckPose } from '../maps/canalTrail';
 import { findV2ActionMeta } from '../../constants/catalogV2';
 import type { V2ActionKind } from '../../types/game';
 import { playEmoteAudio, playSound } from '../../utils/audio';
 import { isInPond3D, lerpAngle, normalizeAngle } from './coords3d';
+import { plantFeet } from './contact';
+import { groundHeightAt3D } from './world/ground3d';
 import type { AvatarRig3D, DuckRig3D } from './modelLoader3d';
 import { ParticleSystem3D, createNameplateSprite, createSpeechBubbleSprite } from './actors/particles3d';
 import type { ParticleKind3D } from './actors/particles3d';
@@ -18,6 +21,130 @@ export interface EmoteRuntimeState {
   durationMs: number;
   quackCount: number;
   particleTick: number;
+}
+
+export interface EscortDuck3D {
+  duckId: string;
+  rig: DuckRig3D;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  yaw: number;
+  phase: number;
+  swimming: boolean;
+  splashCooldown: number;
+  slot: number;
+}
+
+/** Single-file parade: every duck trails the one ahead at a fixed spacing. */
+export const DUCK_LINE_SPACING = 0.85;
+
+/** Initial/teleport slot: straight behind the player, after the lead duck. */
+export function escortFormationTarget(actor: Pick<Actor3D, 'x' | 'z' | 'yaw'>, slot: number): { x: number; z: number } {
+  const back = DUCK_LINE_SPACING * (slot + 2);
+  const sinYaw = Math.sin(actor.yaw);
+  const cosYaw = Math.cos(actor.yaw);
+  return {
+    x: actor.x - sinYaw * back,
+    z: actor.z - cosYaw * back,
+  };
+}
+
+/** Live chain target: one spacing behind the previous duck (lead for slot 0). */
+export function escortChainTarget(actor: Actor3D, slot: number): { x: number; z: number } {
+  const prev = slot === 0
+    ? { x: actor.duckX, z: actor.duckZ, yaw: actor.duckYaw }
+    : actor.escortDucks[slot - 1] ?? { x: actor.duckX, z: actor.duckZ, yaw: actor.duckYaw };
+  return {
+    x: prev.x - Math.sin(prev.yaw) * DUCK_LINE_SPACING,
+    z: prev.z - Math.cos(prev.yaw) * DUCK_LINE_SPACING,
+  };
+}
+
+function updateEscortDucks(
+  actor: Actor3D,
+  elapsedSec: number,
+  dt: number,
+  particles: ParticleSystem3D,
+  remoteTargets?: Array<{ x: number; z: number; yaw?: number }>
+): void {
+  for (const escort of actor.escortDucks) {
+    const rig = escort.rig;
+    const pose=actor.outingPoses?.[escort.slot+1];
+    const remote = remoteTargets?.[escort.slot];
+    const formation = escortChainTarget(actor, escort.slot);
+    const targetX = remote?.x ?? formation.x;
+    const targetZ = remote?.z ?? formation.z;
+    const deltaX = targetX - escort.x;
+    const deltaZ = targetZ - escort.z;
+    const distance = Math.hypot(deltaX, deltaZ);
+    if (pose) {
+      escort.vx=(pose.x-escort.x)/Math.max(.001,dt);
+      escort.vz=(pose.z-escort.z)/Math.max(.001,dt);
+      escort.x=pose.x;
+      escort.z=pose.z;
+    } else if (distance > 12) {
+      escort.x = targetX;
+      escort.z = targetZ;
+      escort.vx = 0;
+      escort.vz = 0;
+      escort.yaw = remote?.yaw ?? actor.yaw;
+    } else {
+      escort.vx += (deltaX * 24 - escort.vx * 9) * dt;
+      escort.vz += (deltaZ * 24 - escort.vz * 9) * dt;
+      escort.x += escort.vx * dt;
+      escort.z += escort.vz * dt;
+    }
+    const speed = Math.hypot(escort.vx, escort.vz);
+    const targetYaw = speed > 0.14 ? Math.atan2(escort.vx, escort.vz) : remote?.yaw ?? actor.yaw;
+    escort.yaw = lerpAngle(escort.yaw, pose?.yaw ?? targetYaw, 1 - Math.exp(-12 * dt));
+
+    escort.swimming = isInPond3D(escort.x, escort.z);
+    if (escort.swimming) {
+      escort.phase += dt * 4.5;
+      const waterPhase = escort.phase;
+      rig.bodyGroup.position.y = 0.075 + Math.sin(waterPhase) * 0.028;
+      rig.bodyGroup.rotation.z = Math.sin(waterPhase * 0.75) * 0.055;
+      rig.leftWingPivot.rotation.z = 0.26 + Math.sin(waterPhase * 1.6) * 0.18;
+      rig.rightWingPivot.rotation.z = -0.26 - Math.sin(waterPhase * 1.6) * 0.18;
+      rig.footLeftPivot.rotation.x = Math.sin(waterPhase * 2.7) * 0.38;
+      rig.footRightPivot.rotation.x = -Math.sin(waterPhase * 2.7) * 0.38;
+      rig.tailPivot.rotation.y = Math.sin(waterPhase * 0.7) * 0.12;
+      escort.splashCooldown -= dt;
+      if (escort.splashCooldown <= 0) {
+        escort.splashCooldown = 0.62;
+        particles.burst(escort.x, 0.22, escort.z, 'splash', 3);
+      }
+    } else if (speed > 0.28) {
+      escort.phase += dt * Math.max(1.2, speed * 0.36);
+      const gait = escort.phase * 15;
+      rig.bodyGroup.position.y = Math.abs(Math.sin(gait)) * 0.055;
+      rig.bodyGroup.rotation.z = Math.sin(gait) * 0.07;
+      rig.footLeftPivot.rotation.x = Math.sin(gait) * 0.5;
+      rig.footRightPivot.rotation.x = -Math.sin(gait) * 0.5;
+      rig.leftWingPivot.rotation.z = 0.2 + Math.abs(Math.sin(gait)) * 0.22;
+      rig.rightWingPivot.rotation.z = -0.2 - Math.abs(Math.sin(gait)) * 0.22;
+      rig.headPivot.rotation.x = Math.sin(gait * 0.5) * 0.035;
+      rig.tailPivot.rotation.y = Math.sin(gait) * 0.14;
+    } else {
+      const relax = Math.min(1, dt * 9);
+      rig.bodyGroup.position.y += (Math.sin(elapsedSec * 3.05 + escort.slot * 1.4) * 0.012 - rig.bodyGroup.position.y) * relax;
+      rig.bodyGroup.rotation.z += (0 - rig.bodyGroup.rotation.z) * relax;
+      rig.leftWingPivot.rotation.z += (0 - rig.leftWingPivot.rotation.z) * relax;
+      rig.rightWingPivot.rotation.z += (0 - rig.rightWingPivot.rotation.z) * relax;
+      rig.footLeftPivot.rotation.x += (0 - rig.footLeftPivot.rotation.x) * relax;
+      rig.footRightPivot.rotation.x += (0 - rig.footRightPivot.rotation.x) * relax;
+      rig.headPivot.rotation.x = Math.sin(elapsedSec * 2.2 + escort.slot) * 0.055;
+      rig.headPivot.rotation.z = Math.sin(elapsedSec * 1.25 + escort.slot) * 0.04;
+      rig.tailPivot.rotation.y = Math.sin(elapsedSec * 7.5) * Math.max(0, Math.sin(elapsedSec * 0.9 + escort.slot) - 0.58) * 0.24;
+    }
+
+    if (rig.auraRing) rig.auraRing.rotation.z = -elapsedSec * 1.5;
+    updateBlink(rig, elapsedSec, 1.1 + escort.slot * 0.8);
+    rig.root.position.set(escort.x, pose?.height ?? groundHeightAt3D(escort.x, escort.z), escort.z);
+    rig.root.rotation.y = escort.yaw;
+  }
 }
 
 export interface Actor3D {
@@ -46,6 +173,8 @@ export interface Actor3D {
   splashCooldown: number;
   emote: EmoteRuntimeState | null;
   lastV2Action: { kind: V2ActionKind; id: string } | null;
+  escortDucks: EscortDuck3D[];
+  outingPoses?: DuckPose[];
 }
 
 function addPropMesh(parent: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number]): THREE.Mesh {
@@ -119,6 +248,7 @@ function resetRigPose(actor: Actor3D): void {
   resetPivot(avatar.headPivot);
   resetPivot(avatar.leftArmPivot);
   resetPivot(avatar.rightArmPivot);
+  avatar.leftLegPivot.position.y = avatar.rightLegPivot.position.y = .36;
   resetPivot(avatar.leftLegPivot);
   resetPivot(avatar.rightLegPivot);
   const restPropPosition = avatar.propGroup.userData.restPosition as THREE.Vector3 | undefined;
@@ -154,6 +284,9 @@ function updateBlink(rig: AvatarRig3D | DuckRig3D, elapsedSec: number, phaseOffs
     if (data.blinkBaseScaleY === undefined) data.blinkBaseScaleY = target.scale.y;
     target.scale.y = data.blinkBaseScaleY * closed;
   }
+  rig.root.traverse((object) => {
+    if (object.userData.blinkHide) object.visible = closed === 1;
+  });
 }
 
 export function clearBubble3D(actor: Actor3D): void {
@@ -266,7 +399,11 @@ function animateNormalAvatar(actor: Actor3D, elapsedSec: number, dt: number): vo
     actor.walkPhase += dt * Math.max(0.8, actor.speed * 0.2);
     const gait = actor.walkPhase * 10;
     const stride = Math.sin(gait);
-    avatar.bodyGroup.position.y = Math.abs(stride) * 0.075;
+    // Lift the returning foot while the stance leg carries the body.
+    const lift = Math.cos(gait) * .045;
+    avatar.leftLegPivot.position.y = .36 + Math.max(0,lift);
+    avatar.rightLegPivot.position.y = .36 + Math.max(0,-lift);
+    avatar.bodyGroup.position.y = 0;
     avatar.bodyGroup.rotation.z = stride * 0.045;
     avatar.bodyGroup.rotation.x = 0.045;
     avatar.leftLegPivot.rotation.x = stride * 0.58;
@@ -280,7 +417,9 @@ function animateNormalAvatar(actor: Actor3D, elapsedSec: number, dt: number): vo
   } else {
     const relax = Math.min(1, dt * 9);
     const breathing = Math.sin(elapsedSec * 2.45 + (actor.isLocal ? 0 : 1.7)) * 0.014;
-    avatar.bodyGroup.position.y += (breathing - avatar.bodyGroup.position.y) * relax;
+    avatar.leftLegPivot.position.y += (.36-avatar.leftLegPivot.position.y)*relax;
+    avatar.rightLegPivot.position.y += (.36-avatar.rightLegPivot.position.y)*relax;
+    avatar.bodyGroup.scale.y += (1 + breathing*.4 - avatar.bodyGroup.scale.y)*relax;
     avatar.bodyGroup.rotation.x += (0 - avatar.bodyGroup.rotation.x) * relax;
     avatar.bodyGroup.rotation.y += (0 - avatar.bodyGroup.rotation.y) * relax;
     avatar.bodyGroup.rotation.z += (0 - avatar.bodyGroup.rotation.z) * relax;
@@ -294,6 +433,10 @@ function animateNormalAvatar(actor: Actor3D, elapsedSec: number, dt: number): vo
     avatar.rightArmPivot.rotation.z *= 1 - relax;
     avatar.headPivot.rotation.x += (Math.sin(elapsedSec * 1.6) * 0.028 - avatar.headPivot.rotation.x) * relax;
     avatar.headPivot.rotation.z += (Math.sin(elapsedSec * 1.15) * 0.03 - avatar.headPivot.rotation.z) * relax;
+    const glance = Math.sin(elapsedSec * 0.31 + (actor.isLocal ? 0 : 2.1)) * 0.16;
+    avatar.headPivot.rotation.y += (glance - avatar.headPivot.rotation.y) * relax;
+    avatar.leftArmPivot.rotation.z += (0.07 + Math.sin(elapsedSec * 1.3) * 0.02 - avatar.leftArmPivot.rotation.z) * relax;
+    avatar.rightArmPivot.rotation.z += (-0.07 - Math.sin(elapsedSec * 1.3) * 0.02 - avatar.rightArmPivot.rotation.z) * relax;
   }
 }
 
@@ -322,7 +465,7 @@ function animateNormalDuck(actor: Actor3D, elapsedSec: number, dt: number, parti
       actor.duckPhase += dt * Math.max(1.2, duckSpeed * 0.36);
       const gait = actor.duckPhase * 15;
       duck.bodyGroup.position.y = Math.abs(Math.sin(gait)) * 0.055;
-      duck.bodyGroup.rotation.z = Math.sin(gait) * 0.07;
+      duck.bodyGroup.rotation.z = -Math.sin(gait) * 0.09;
       duck.footLeftPivot.rotation.x = Math.sin(gait) * 0.5;
       duck.footRightPivot.rotation.x = -Math.sin(gait) * 0.5;
       duck.leftWingPivot.rotation.z = 0.2 + Math.abs(Math.sin(gait)) * 0.22;
@@ -626,8 +769,8 @@ function updateDuckFollow(actor: Actor3D, dt: number, remoteDuckTarget?: { x: nu
   } else {
     const sinYaw = Math.sin(actor.yaw);
     const cosYaw = Math.cos(actor.yaw);
-    targetDuckX = actor.x + cosYaw * 0.95 - sinYaw * 0.85;
-    targetDuckZ = actor.z - sinYaw * 0.95 - cosYaw * 0.85;
+    targetDuckX = actor.x - sinYaw * DUCK_LINE_SPACING;
+    targetDuckZ = actor.z - cosYaw * DUCK_LINE_SPACING;
   }
 
   const deltaX = targetDuckX - actor.duckX;
@@ -673,7 +816,8 @@ export function updateActorAnimation3D(
   dt: number,
   particles: ParticleSystem3D,
   remoteDuckTarget?: { x: number; z: number; yaw?: number },
-  cameraOrbitYaw = 0
+  cameraOrbitYaw = 0,
+  remoteEscortTargets?: Array<{ x: number; z: number; yaw?: number }>
 ): void {
   void cameraOrbitYaw;
   const now = performance.now();
@@ -696,7 +840,14 @@ export function updateActorAnimation3D(
     animateNormalAvatar(actor, elapsedSec, dt);
   }
 
-  if (!duckOverride) updateDuckFollow(actor, dt, remoteDuckTarget);
+  const pose=actor.outingPoses?.[0];
+  if (pose && !duckOverride) {
+    actor.duckVx=(pose.x-actor.duckX)/Math.max(.001,dt);
+    actor.duckVz=(pose.z-actor.duckZ)/Math.max(.001,dt);
+    actor.duckX=pose.x;
+    actor.duckZ=pose.z;
+    actor.duckYaw=lerpAngle(actor.duckYaw,pose.yaw,1-Math.exp(-14*dt));
+  } else if (!duckOverride) updateDuckFollow(actor, dt, remoteDuckTarget);
   if (actor.emote) {
     if (duckOverride || actor.emote.id === 'quack' || actor.emote.id === 'shop' || actor.emote.id === 'happy' || actor.emote.v2Kind) {
       actor.duckSwimming = isInPond3D(actor.duckX, actor.duckZ);
@@ -705,10 +856,14 @@ export function updateActorAnimation3D(
     animateNormalDuck(actor, elapsedSec, dt, particles);
   }
 
-  avatar.root.position.set(actor.x, 0, actor.z);
+  avatar.root.position.set(actor.x, groundHeightAt3D(actor.x, actor.z), actor.z);
   avatar.root.rotation.y = actor.yaw;
-  duck.root.position.set(actor.duckX, 0, actor.duckZ);
+  if (!actor.emote) plantFeet(avatar);
+  if(pose?.nod!==undefined) duck.headPivot.rotation.x=pose.nod;
+  duck.root.position.set(actor.duckX,pose?.height ?? groundHeightAt3D(actor.duckX,actor.duckZ),actor.duckZ);
   duck.root.rotation.y = actor.duckYaw;
+
+  updateEscortDucks(actor, elapsedSec, dt, particles, remoteEscortTargets);
 
   if (avatar.animController) {
     const state: 'idle' | 'walk' | 'run' | 'jump' | 'wave' = actor.emote ? 'wave' : actor.speed > 0.12 ? 'walk' : 'idle';

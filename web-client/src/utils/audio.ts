@@ -12,7 +12,7 @@ let soundEnabled = true;
 const audioCache = new Map<SoundKey, HTMLAudioElement>();
 let webAudioCtx: AudioContext | null = null;
 
-function getWebAudio(): AudioContext | null {
+export function getWebAudio(): AudioContext | null {
   if (!soundEnabled) return null;
   try {
     if (!webAudioCtx) {

@@ -21,3 +21,9 @@ game-server/data/*.db-wal
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Local verification and Windows packages
+/qa/*.sqlite*
+/evidence/build.json
+/DuckTown-0.5.1/
+/鸭鸭小镇-0.5.1-全镇互动版-安装程序.exe

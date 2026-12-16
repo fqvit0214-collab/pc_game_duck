@@ -41,7 +41,7 @@ export function AvatarModal() {
         <div className="px-5 py-3.5 bg-gradient-to-r from-sky-100 via-cyan-50 to-amber-50 border-b-2 border-amber-200 flex items-center justify-between gap-2">
           <div>
             <h2 className="text-base sm:text-lg font-extrabold text-amber-950">👕 我的形象自定义</h2>
-            <p className="text-xs text-amber-800">选择 6 套经典服装并修改昵称，也可前往 200 款皮肤图鉴切换更多造型</p>
+            <p className="text-xs text-amber-800">选择 6 套经典服装并修改昵称，也可前往图鉴搭配人物造型和腰饰</p>
           </div>
           <button
             type="button"
@@ -123,11 +123,11 @@ export function AvatarModal() {
               type="button"
               onClick={() => {
                 playSound('click_pop');
-                setActiveModal('wardrobe_v2');
+                useGameStore.getState().openCollection('wardrobe_v2','avatar');
               }}
               className="btn-cute px-3.5 py-2 rounded-full bg-purple-100 hover:bg-purple-200 border border-purple-300 text-purple-950 text-xs font-extrabold cursor-pointer"
             >
-              ✨ 100款人物皮肤图鉴
+              ✨ 人物与腰饰图鉴
             </button>
             <button
               type="button"

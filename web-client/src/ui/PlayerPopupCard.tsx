@@ -1,3 +1,4 @@
+import { InviteButtons } from './PairDesk';
 import { getAnyDuckDisplay } from '../constants/catalogV2';
 import { useGameStore } from '../store/useGameStore';
 import { playSound } from '../utils/audio';
@@ -91,6 +92,7 @@ export function PlayerPopupCard() {
             🦆 摸鸭鸭
           </button>
         </div>
+        <InviteButtons target={target.userId}/>
       </div>
     </div>
   );

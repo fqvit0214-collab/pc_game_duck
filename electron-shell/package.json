@@ -1,6 +1,6 @@
 {
   "name": "duck-town-electron-shell",
-  "version": "0.2.0",
+  "version": "0.5.1",
   "private": true,
   "description": "鸭鸭小镇（Duck Town）Windows & macOS x64 Electron 客户端",
   "author": "Duck Town Team",

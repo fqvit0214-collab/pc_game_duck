@@ -1,6 +1,6 @@
 {
   "name": "duck-town-monorepo",
-  "version": "0.2.0",
+  "version": "0.5.1",
   "private": true,
   "description": "鸭鸭小镇（Duck Town）多平台客户端（Windows x64 / Mac x64 / iOS App / 微信小程序）+ Node.js 联机服务端",
   "scripts": {
@@ -25,7 +25,15 @@
     "assets:generate": "python blender_pipeline/generate_glb_pure_python.py",
     "assets:blender": "blender --background --python blender_pipeline/generate_all_assets.py",
     "assets:validate": "python scripts/validate_glb_assets.py",
-    "test:smoke:3d": "node scripts/verify_3d_smoke.mjs"
+    "test:smoke:3d": "node scripts/verify_3d_smoke.mjs",
+    "start": "node game-server/dist/index.js",
+    "check:web": "npm --prefix web-client run typecheck",
+    "check:server": "npm --prefix game-server run typecheck",
+    "check:maps": "node tools/map-guard.cjs && node qa/nav.cjs .",
+    "build:verified": "node tools/build.cjs",
+    "verify": "node tools/build-id.cjs",
+    "desktop": "npm --prefix electron-shell start",
+    "test:market": "node qa/market.mjs && node qa/timeline.mjs && node qa/legacy.mjs && node qa/entrances.mjs && node qa/props.mjs && node qa/study.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

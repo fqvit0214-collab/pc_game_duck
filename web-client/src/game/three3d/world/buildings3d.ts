@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { batchRig } from '../actors/batchRig';
 import { BUILDINGS_CONFIG, type BuildingConfig } from '../../../constants/catalog';
 import { COZY_HOME_BUILDING } from '../../../constants/catalogV2';
 import { world2DTo3D } from '../coords3d';
@@ -156,6 +157,7 @@ function createFallbackBuilding(
   const palette = SHOP_PALETTES[config.id] ?? SHOP_PALETTES.bakery;
   const group = new THREE.Group();
   const wallMaterial = new THREE.MeshStandardMaterial({ color: palette.wall, roughness: 0.84 });
+  wallMaterial.name='TownWall';
   const roofMaterial = new THREE.MeshStandardMaterial({ color: palette.roof, roughness: 0.72 });
   const trimMaterial = new THREE.MeshStandardMaterial({ color: palette.trim, roughness: 0.76 });
   const accentMaterial = new THREE.MeshStandardMaterial({ color: palette.accent, roughness: 0.68 });
@@ -316,6 +318,7 @@ function buildCozyHome(
 ): { group: THREE.Group; hitbox: THREE.Mesh; sign: THREE.Sprite } {
   const group = new THREE.Group();
   const wallMaterial = new THREE.MeshStandardMaterial({ color: '#fff0de', roughness: 0.86 });
+  wallMaterial.name='TownWall';
   const roofMaterial = new THREE.MeshStandardMaterial({ color: '#ee8d91', roughness: 0.7 });
   const trimMaterial = new THREE.MeshStandardMaterial({ color: '#fffaf1', roughness: 0.74 });
 
@@ -471,6 +474,15 @@ export function buildBuildings3D(parent: THREE.Group): Buildings3DResult {
       buildingGroup.remove(fallback);
       disposeFallbackMaterials(fallback);
       glbModel.name = config.textureKey;
+      glbModel.traverse(obj=>{
+        if (!(obj instanceof THREE.Mesh)) return;
+        // Rigid storefronts have stable bounds. Keep offscreen meshes out of the main and mirror passes.
+        obj.frustumCulled = true;
+        const material = obj.material;
+        if (!(material instanceof THREE.MeshStandardMaterial)) return;
+        if (material.name==='Wall') material.name='TownWall';
+        if (material.name==='Glass') material.emissive.set('#ffc95f');
+      });
       buildingGroup.add(glbModel);
     });
 
@@ -507,9 +519,11 @@ export function buildBuildings3D(parent: THREE.Group): Buildings3DResult {
   const ferris = buildFerrisWheel(geometry, materials);
   group.add(ferris.group);
 
+  batchRig(group, []);
+  const marquee = group.getObjectByName('arcadeMarquee') as THREE.Mesh | undefined;
   const update = (elapsedSec: number, dt: number): void => {
     ferris.wheel.rotation.z += dt * 0.36;
-    const arcadeLight = group.getObjectByName('arcadeMarquee') as THREE.Mesh | undefined;
+    const arcadeLight = marquee;
     if (arcadeLight?.material instanceof THREE.MeshStandardMaterial) {
       arcadeLight.material.emissiveIntensity = 0.55 + Math.sin(elapsedSec * 3.2) * 0.15;
     }

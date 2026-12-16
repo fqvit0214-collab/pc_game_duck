@@ -142,8 +142,8 @@ function addLamp(parent: THREE.Group, shared: SharedFoliage, materials: FoliageM
   addMesh(lamp, shared.lampPole, materials.lampMetal, [0, 0.14, 0], [1.6, 0.28, 1.6]);
   addMesh(lamp, shared.lampPole, materials.lampMetal, [0, 1.55, 0], [1, 3.1, 1]);
   addMesh(lamp, shared.lampArc, materials.lampMetal, [0.3276, 3.1, 0], [0.78, 0.78, 0.78]);
-  addMesh(lamp, shared.lampBody, materials.lampMetal, [0.655, 2.86, 0], [0.28, 0.35, 0.28]);
-  addMesh(lamp, shared.lampBody, materials.lampGlow, [0.655, 2.83, 0], [0.18, 0.22, 0.18], undefined, false);
+  addMesh(lamp, shared.lampBody, materials.lampMetal, [0.655, 2.99, 0], [0.32, 0.085, 0.32]);
+  addMesh(lamp, shared.lampBody, materials.lampGlow, [0.655, 2.81, 0], [0.23, 0.27, 0.23], undefined, false);
   parent.add(lamp);
 }
 
@@ -230,7 +230,7 @@ function addHills(parent: THREE.Group, shared: SharedFoliage, materials: Foliage
   const hills = [materials.hillA, materials.hillB, materials.hillC];
   for (let index = 0; index < 14; index += 1) {
     const angle = (index / 14) * Math.PI * 2;
-    const distance = 66 + (index % 3) * 8;
+    const distance = 84 + (index % 3) * 5;
     const hill = addMesh(
       parent,
       hillGeometry,
@@ -364,7 +364,21 @@ export function buildFoliageProps3D(parent: THREE.Group): FoliageProps3DResult {
 
   addHills(group, shared, materials);
 
+  const wind = { value: 0 };
+  for (const leaf of [materials.leafGreen,materials.leafMint,materials.leafDeep,materials.sakura]){
+    leaf.onBeforeCompile=shader=>{
+      shader.uniforms.leafWind=wind;
+      shader.vertexShader='uniform float leafWind;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float phase=dot(instanceMatrix[3].xz,vec2(.43,.35));
+          transformed.x+=.032*(position.y+.6)*sin(leafWind+phase);
+        #endif
+      `);
+    };
+  }
   const update = (elapsedSec: number, dt: number): void => {
+    wind.value=Math.floor(elapsedSec*15)/12;
     void dt;
     const glow = 0.78 + Math.sin(elapsedSec * 2.4) * 0.18;
     materials.lampGlow.emissiveIntensity = glow;

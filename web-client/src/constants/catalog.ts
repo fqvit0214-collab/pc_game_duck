@@ -132,6 +132,7 @@ export const TELEPORT_ZONES = [
   { id: 'street', label: '商业街', emoji: '🛍️', zoneName: '童趣商业街', x: 1200, y: 540 },
   { id: 'pond', label: '鸭池', emoji: '🪷', zoneName: '荷花鸭鸭池塘', x: 785, y: 1125 },
   { id: 'arcade', label: '游乐场', emoji: '🎮', zoneName: '欢乐游乐场', x: 1620, y: 1125 },
+  { id: 'pool', label: '戏水池', emoji: '🛟', zoneName: '鸭鸭戏水池', x: 1490, y: 872 },
 ] as const;
 
 export interface BuildingConfig {

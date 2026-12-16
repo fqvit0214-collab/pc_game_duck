@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { batchRig } from '../actors/batchRig';
 import { world2DTo3D } from '../coords3d';
 
 export interface PondFountain3DResult {
@@ -14,6 +15,8 @@ interface WaterAnimationState {
   lotusPads: Array<{ group: THREE.Group; x: number; z: number; phase: number }>;
   jets: THREE.InstancedMesh;
   jetDummy: THREE.Object3D;
+  poolWater: THREE.Mesh;
+  poolRipples: Array<{ mesh: THREE.Mesh; phase: number }>;
   waterTexture: THREE.Texture;
 }
 
@@ -103,6 +106,7 @@ function addLotus(
     );
   }
   addMesh(group, centerGeometry, centerMaterial, [0, 0.32, 0], undefined, undefined, false);
+  batchRig(group, []);
   group.name = `LotusBloom_${bloomIndex}`;
   parent.add(group);
 }
@@ -130,7 +134,7 @@ function addCattailCluster(
       [0, angle * 0.25, Math.sin(angle) * 0.12],
       false
     );
-    stem.name = 'CattailStem';
+
     addMesh(
       cluster,
       tipGeometry,
@@ -141,6 +145,7 @@ function addCattailCluster(
       false
     );
   }
+  batchRig(cluster, []);
   parent.add(cluster);
 }
 
@@ -227,6 +232,8 @@ function buildPond(
   const plankMaterial = new THREE.MeshStandardMaterial({ color: '#b87b49', roughness: 0.88 });
   const railMaterial = new THREE.MeshStandardMaterial({ color: '#8a5a38', roughness: 0.88 });
   const pier = new THREE.Group();
+  pier.name='LotusPier';
+  plankMaterial.name='PierWood';
   pier.position.set(10.7, 0, 0);
   const pierPlankGeometry = new THREE.BoxGeometry(0.62, 0.16, 2.55);
   const pierPostGeometry = new THREE.CylinderGeometry(0.12, 0.15, 0.9, 7);
@@ -301,12 +308,30 @@ function buildFountain(
   );
   topWater.name = 'FountainUpperWater';
 
-  addMesh(group, new THREE.SphereGeometry(0.46, 12, 8), goldMaterial, [0, 3.5, -0.05], [1, 0.86, 1.12]);
-  addMesh(group, new THREE.SphereGeometry(0.32, 10, 8), goldMaterial, [0, 3.92, 0.16], [1, 0.95, 1.05]);
+  // 皇冠鸭雕像：配色对齐 duck_10_crown 金冠鸭（奶油身＋金翅＋头戴五尖金冠）
+  const creamMaterial = new THREE.MeshStandardMaterial({ color: '#FFF7E4', roughness: 0.6 });
+  const accentMaterial = new THREE.MeshStandardMaterial({ color: '#F4C143', roughness: 0.5 });
+  const pearlMaterial = new THREE.MeshStandardMaterial({ color: '#FFF4C8', roughness: 0.3 });
+  addMesh(group, new THREE.SphereGeometry(0.46, 12, 8), creamMaterial, [0, 3.5, -0.05], [1, 0.86, 1.12]);
+  addMesh(group, new THREE.SphereGeometry(0.32, 10, 8), creamMaterial, [0, 3.92, 0.16], [1, 0.95, 1.05]);
   addMesh(group, new THREE.SphereGeometry(0.14, 8, 6), beakMaterial, [0, 3.87, 0.48], [1.1, 0.55, 1.2], undefined, false);
   for (const eyeX of [-0.11, 0.11]) {
-    addMesh(group, new THREE.SphereGeometry(0.045, 6, 4), new THREE.MeshBasicMaterial({ color: '#563b2b' }), [eyeX, 4.02, 0.43], undefined, undefined, false);
+    addMesh(group, new THREE.SphereGeometry(0.045, 6, 4), new THREE.MeshBasicMaterial({ color: '#3a2a1e' }), [eyeX, 4.02, 0.43], undefined, undefined, false);
   }
+  for (const wingX of [-0.44, 0.44]) {
+    addMesh(group, new THREE.SphereGeometry(0.18, 8, 6), accentMaterial, [wingX, 3.52, -0.05], [0.55, 0.85, 1.15]);
+  }
+  addMesh(group, new THREE.SphereGeometry(0.12, 7, 5), accentMaterial, [0, 3.66, -0.52], [1, 0.8, 1.3]);
+  addMesh(group, new THREE.CylinderGeometry(0.16, 0.14, 0.09, 10), goldMaterial, [0, 4.2, 0.16]);
+  for (let i = 0; i < 5; i += 1) {
+    const a = (i / 5) * Math.PI * 2;
+    const px = Math.sin(a) * 0.13;
+    const pz = 0.16 + Math.cos(a) * 0.13;
+    const h = i === 0 ? 0.17 : 0.12;
+    addMesh(group, new THREE.ConeGeometry(0.035, h, 4), goldMaterial, [px, 4.24 + h * 0.5, pz]);
+    addMesh(group, new THREE.SphereGeometry(0.022, 5, 4), pearlMaterial, [px, 4.24 + h, pz], undefined, undefined, false);
+  }
+  addMesh(group, new THREE.SphereGeometry(0.03, 6, 4), new THREE.MeshStandardMaterial({ color: '#E88B28', roughness: 0.25 }), [0, 4.2, 0.315], [1, 1.3, 0.7], undefined, false);
 
   const rippleMaterial = new THREE.MeshBasicMaterial({ color: '#e8faff', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
   const ripples: Array<{ mesh: THREE.Mesh; phase: number }> = [];
@@ -328,6 +353,40 @@ function buildFountain(
   group.add(jets);
   parent.add(group);
   return { group, water, topWater, ripples, jets, jetDummy };
+}
+
+function buildPaddlingPool(
+  parent: THREE.Group,
+  waterMaterial: THREE.MeshStandardMaterial
+): { water: THREE.Mesh; ripples: Array<{ mesh: THREE.Mesh; phase: number }> } {
+  const group = new THREE.Group();
+  group.name = 'DuckPaddlingPool';
+  group.position.set(14.5, 0, 3.0);
+  const sandMaterial = new THREE.MeshStandardMaterial({ color: '#e8d9b0', roughness: 0.9 });
+  const rimMaterial = new THREE.MeshStandardMaterial({ color: '#cfc2aa', roughness: 0.86 });
+  const stoneMaterial = new THREE.MeshStandardMaterial({ color: '#e9e0d0', roughness: 0.82 });
+  addMesh(group, new THREE.CylinderGeometry(1, 1.06, 0.22, 28), sandMaterial, [0, 0.05, 0], [6.05, 1, 4.25]);
+  const water = addMesh(group, new THREE.CylinderGeometry(1, 1, 0.1, 32), waterMaterial, [0, 0.12, 0], [5.85, 1, 4.05], undefined, false);
+  water.name = 'PaddlingPoolWater';
+  addMesh(group, new THREE.TorusGeometry(1, 0.09, 8, 36), rimMaterial, [0, 0.16, 0], [6.0, 4.2, 1], [Math.PI / 2, 0, 0]);
+  addMesh(group, new THREE.CylinderGeometry(1, 1, 0.02, 24), new THREE.MeshStandardMaterial({ color: '#1f8fc4', roughness: 0.2, transparent: true, opacity: 0.55 }), [0, 0.175, 0], [3.2, 1, 2.2], undefined, false);
+  const rippleMaterial = new THREE.MeshBasicMaterial({ color: '#e8faff', transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false });
+  const ripples: Array<{ mesh: THREE.Mesh; phase: number }> = [];
+  for (let i = 0; i < 2; i += 1) {
+    const ripple = new THREE.Mesh(new THREE.RingGeometry(0.8, 0.94, 24), rippleMaterial.clone());
+    ripple.rotation.x = -Math.PI / 2;
+    ripple.position.y = 0.18;
+    ripple.scale.setScalar(0.7 + i * 0.5);
+    group.add(ripple);
+    ripples.push({ mesh: ripple, phase: i * 0.4 });
+  }
+  const stoneSpots: Array<[number, number]> = [[-5.6, 2.6], [-6.4, 0.4], [-5.9, -2.2]];
+  for (const [sx, sz] of stoneSpots) addMesh(group, new THREE.CylinderGeometry(0.42, 0.5, 0.14, 8), stoneMaterial, [sx, 0.1, sz]);
+  const sign = createSignSprite('🛟 鸭鸭戏水池', '浅滩可踩水·鸭鸭下水游泳', '#f0fdfa', '#5eead4');
+  sign.position.set(-6.6, 2.0, -3.4);
+  group.add(sign);
+  parent.add(group);
+  return { water, ripples };
 }
 
 export function buildPondFountain3D(parent: THREE.Group): PondFountain3DResult {
@@ -352,6 +411,7 @@ export function buildPondFountain3D(parent: THREE.Group): PondFountain3DResult {
   });
   const pond = buildPond(group, waterTexture, waterMaterial);
   const fountain = buildFountain(group, waterMaterial);
+  const pool = buildPaddlingPool(group, waterMaterial);
   const state: WaterAnimationState = {
     pondWater: pond.water,
     fountainWater: fountain.water,
@@ -360,6 +420,8 @@ export function buildPondFountain3D(parent: THREE.Group): PondFountain3DResult {
     lotusPads: pond.lotusPads,
     jets: fountain.jets,
     jetDummy: fountain.jetDummy,
+    poolWater: pool.water,
+    poolRipples: pool.ripples,
     waterTexture,
   };
 
@@ -372,6 +434,12 @@ export function buildPondFountain3D(parent: THREE.Group): PondFountain3DResult {
     state.pondWater.position.y = 0.2 + Math.sin(elapsedSec * 1.4) * 0.006;
     state.fountainWater.position.y = 0.77 + Math.sin(elapsedSec * 1.8) * 0.01;
     state.fountainTopWater.position.y = 3.01 + Math.sin(elapsedSec * 2.1 + 0.5) * 0.012;
+    state.poolWater.position.y = 0.12 + Math.sin(elapsedSec * 1.6 + 1.1) * 0.008;
+    for (const ripple of state.poolRipples) {
+      const phase = (elapsedSec * 0.6 + ripple.phase) % 1;
+      ripple.mesh.scale.setScalar(0.6 + phase * 2.2);
+      (ripple.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.4;
+    }
 
     for (const lotus of state.lotusPads) {
       lotus.group.position.y = 0.25 + Math.sin(elapsedSec * 1.9 + lotus.phase) * 0.012;

@@ -1,21 +1,22 @@
+import { trialCode, recordOrder, recordGuide, recordWallet, visit } from '../market/observations';
+import { products, emptyBag, transact, type Bag, type Order, type Receipt, type Intent } from '../../../game-server/src/market';
 import { create } from 'zustand';
+import { WAIST_BY_ID, isWaist } from '../../../game-server/src/waist';
+import { applyOperation,type WardrobeOperation,type WardrobeRequest } from '../../../game-server/src/wardrobe';
+import { usePrefs } from '../game/preferences';
 import {
   ALLOWED_EMOTES,
   DEFAULT_ROOM_ID,
   DEFAULT_SPAWN,
   getZoneName,
-  SHOP_ITEMS,
 } from '../constants/catalog';
 import {
   AVATAR_SKIN_V2_MAP,
-  AVATAR_SKINS_V2,
   createDefaultHomeState,
   createInitialV2Save,
   DUCK_SKIN_V2_MAP,
-  DUCK_SKINS_V2,
   findV2ActionMeta,
   FURNITURE_V2_MAP,
-  GACHA_CONFIG_V2,
   getAnyDuckDisplay,
   getDefaultHomePlacements,
   HOME_HEIGHT,
@@ -23,9 +24,14 @@ import {
   V2_SAVE_KEY,
 } from '../constants/catalogV2';
 import { gameEventBus } from '../game/eventBus';
+import { adoptWildDuckVisual, getWildDuckInfo } from '../game/three3d/actors/wildDucklings3d';
+import { access,readBook,rememberLevel } from '../game/maps/passport';
+import { roomIdForMap } from '../game/maps/mapConfigs';
+import { regions } from '../game/maps/regions';
+import { getMapDef } from '../game/maps/mapConfigs';
+import { zoneAt } from '../game/maps/places';
 import {
   apiAdjustCoins,
-  apiBuyShopItem,
   apiCreateGuest,
   apiGetFriends,
   apiGetLeaderboard,
@@ -37,7 +43,7 @@ import {
   apiUpdateProfile,
 } from '../net/api';
 import { socketClient } from '../net/socketClient';
-import type {
+import type { WeatherKind,
   Dir4,
   FriendItem,
   GachaResultItem,
@@ -54,7 +60,6 @@ import type {
   SceneMode,
   ShopCategory,
   SkinPoolType,
-  SkinRarity,
   UserProfile,
   V2ActionKind,
   V2SavePayload,
@@ -92,6 +97,8 @@ interface GameStoreState {
   activeModal: ModalType;
   shopTab: ShopCategory;
   selectedPlayerId: string | null;
+  weather: WeatherKind;
+  npcDialogId: string | null;
   soundEnabled: boolean;
   eyeCareMinutes: number | null;
   toast: ToastState | null;
@@ -101,9 +108,19 @@ interface GameStoreState {
   decorateMode: boolean;
   selectedFurnUid: string | null;
   bond: number;
+  wishes:string[];
+  points:number;
+  dealing:boolean;
+  toggleWish:(skin:string)=>void;
+  trade:(op:WardrobeOperation)=>Promise<boolean>;
   gachaPity: number;
   ownedDucks: string[];
   ownedAvatars: string[];
+  ownedWaist: string[];
+  equippedWaist: string|null;
+  collectionTab: SkinPoolType;
+  openCollection: (modal:'gacha'|'wardrobe_v2', tab:SkinPoolType) => void;
+  equipWaist: (id:string|null) => Promise<void>;
   ownedFurniture: string[];
   home: HomeState;
   lastGachaResults: GachaResultItem[];
@@ -112,9 +129,21 @@ interface GameStoreState {
 
   bootstrap: () => Promise<void>;
   showToast: (message: string) => void;
-  setActiveModal: (modal: ModalType, shopTab?: ShopCategory) => void;
+  setActiveModal: (modal: ModalType, shopTab?: ShopCategory, collectionTab?: SkinPoolType) => void;
   setShopTab: (tab: ShopCategory) => void;
   setSelectedPlayerId: (userId: string | null) => void;
+  setWeather: (weather: WeatherKind) => void;
+  openNpcDialog: (npcId: string) => void;
+  wildDuckId: string | null;
+  currentMap: string;
+  pendingMapSpawn: { x: number; y: number } | null;
+  setCurrentMap: (mapId: string) => Promise<void>;
+  acceptTravelMood: (mood:number,coins?:number) => void;
+  consumeMapSpawn: () => { x: number; y: number } | null;
+  openWildDuckDialog: (wildId: string) => void;
+  closeWildDuckDialog: () => void;
+  adoptWildDuck: () => void;
+  closeNpcDialog: () => void;
   toggleSound: () => void;
   dismissEyeCare: () => void;
   setEyeCareMinutes: (minutes: number) => void;
@@ -127,11 +156,12 @@ interface GameStoreState {
   upsertRemotePlayer: (player: RemotePlayer, onlineCount?: number) => void;
   removeRemotePlayer: (userId: string, onlineCount?: number) => void;
   updateRemotePlayerPos: (userId: string, x: number, y: number, dir: WireDir, zone?: string, pose3d?: Pose3D) => void;
-  updateRemotePlayerProfile: (userId: string, nickname: string, avatarId: string, duckId: string) => void;
+  updateRemotePlayerProfile: (userId: string, nickname: string, avatarId: string, duckId: string, duckIds?: string[]) => void;
   setFriendsState: (friends: FriendItem[], pendingRequests: PendingFriendRequest[]) => void;
 
-  updateProfile: (patch: { nickname?: string; avatar_id?: string; duck_id?: string }) => Promise<void>;
+  updateProfile: (patch: { nickname?: string; avatar_id?: string; duck_id?: string; duck_ids?: string[] }) => Promise<void>;
   switchDuck: (duckId: string) => Promise<void>;
+  toggleOutingDuck: (duckId: string) => Promise<void>;
   sendEmote: (emoteId: string) => void;
   petMyDuck: () => Promise<void>;
   petRemoteDuck: (targetUserId: string) => void;
@@ -139,6 +169,11 @@ interface GameStoreState {
   respondFriendRequest: (requestId: number, accept: boolean) => Promise<void>;
   teleportToFriend: (targetUserId: string) => Promise<void>;
   teleportToPoint: (x: number, y: number, label?: string) => void;
+  market:Bag;
+  marketBusy:boolean;
+  marketPending:boolean;
+  marketRemote:boolean;
+  marketAction:(intent?:Intent,expectedRev?:number)=>Promise<boolean>;
   buyItem: (itemId: string) => Promise<boolean>;
   submitMiniGameResult: (score: number) => Promise<{ rewardCoins: number; bestScore: number }>;
   refreshLeaderboard: () => Promise<void>;
@@ -181,6 +216,17 @@ const DEFAULT_LOCAL_USER: UserProfile = {
   hunger: 80,
 };
 
+export const MAX_OUTING_DUCKS = 10;
+
+/** Outing team list: lead duck first, unique ids, at most MAX_OUTING_DUCKS (whole catalog) entries; they parade in a single file. */
+export function normalizeOutingDucks(leadId: string, ids: string[] | undefined): string[] {
+  const unique: string[] = [];
+  for (const id of [leadId, ...(ids ?? [])]) {
+    if (typeof id === 'string' && id && !unique.includes(id)) unique.push(id);
+  }
+  return unique.slice(0, MAX_OUTING_DUCKS);
+}
+
 function getStorageKey(profileKey: string): string {
   return `duck_town_user_id_${profileKey}`;
 }
@@ -207,7 +253,8 @@ function loadOfflineFallback(profileKey: string): UserProfile {
     ...DEFAULT_LOCAL_USER,
     id: `local_${profileKey}`,
     friend_code: `DUCK-${suffix}`,
-    nickname: profileKey !== 'default' ? `小鸭_${profileKey}` : '小希',
+    nickname: trialCode || profileKey === 'default' ? '小希' : `小鸭_${profileKey}`,
+    coins: trialCode ? 100 : DEFAULT_LOCAL_USER.coins,
   };
 }
 
@@ -253,11 +300,72 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   });
 }
 
-function loadV2Save(): V2SavePayload | null {
+const waistKey = (owner:string) => 'duckTown.waist.1.' + owner;
+
+// Clients before 0.4.3 rewrite the wardrobe without waist fields. Restore only
+// these fields, so their newer coins, pity, outfits and housing stay current.
+function restoreWaist(owner:string, saved:Partial<V2SavePayload>) {
+  if (saved.owner !== owner || Object.hasOwn(saved, 'ownedWaist')) return;
+  const raw = localStorage.getItem(waistKey(owner));
+  if (!raw) return;
   try {
-    const raw = localStorage.getItem(V2_SAVE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<V2SavePayload>;
+    const copy = JSON.parse(raw);
+    if (copy?.owner !== owner || !Array.isArray(copy.ownedWaist)) return;
+    saved.ownedWaist = copy.ownedWaist;
+    saved.equippedWaist = copy.equippedWaist;
+    if (Array.isArray(copy.wishes)) {
+      const existing = Array.isArray(saved.wishes) ? saved.wishes : [];
+      saved.wishes = [...new Set<string>([...existing, ...copy.wishes.filter(isWaist)])];
+    }
+  } catch { /* A damaged extension must not invalidate a readable base save. */ }
+}
+
+function commitWardrobe(owner:string, payload:V2SavePayload) {
+  const scopedKey = V2_SAVE_KEY + '.' + owner;
+  const oldSave = localStorage.getItem(scopedKey);
+  const key = waistKey(owner);
+  const wishes = payload.wishes?.filter(isWaist) ?? [];
+  const {ownedWaist,equippedWaist} = payload;
+  const json = JSON.stringify(payload);
+  localStorage.setItem(scopedKey,json);
+  try {
+    if (ownedWaist.length || wishes.length) {
+      const extension = JSON.stringify({owner,ownedWaist,equippedWaist,wishes});
+      if (localStorage.getItem(key) !== extension) localStorage.setItem(key,extension);
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch (error) {
+    // Keep failed offline draws out of both the wallet and the collection.
+    if (oldSave === null) localStorage.removeItem(scopedKey);
+    else localStorage.setItem(scopedKey,oldSave);
+    throw error;
+  }
+  if (owner.startsWith('local_study051_')) return;
+  try { localStorage.setItem(V2_SAVE_KEY,json); } catch { /* Scoped save is authoritative. */ }
+}
+
+function loadV2Save(id:string): V2SavePayload | null {
+  try {
+    const fallback=id.startsWith('local_study051_') ? null : localStorage.getItem(V2_SAVE_KEY);
+    const scoped=localStorage.getItem(V2_SAVE_KEY+'.'+id);
+    let parsed:Partial<V2SavePayload>|undefined;
+    let raw='';
+    for(const candidate of [scoped,fallback]){
+      if(!candidate)continue;
+      try{
+        const item=JSON.parse(candidate);
+        if(!item || typeof item!=='object' || Array.isArray(item))continue;
+        if(item.owner!==id && (item.owner || scoped))continue;
+        parsed=item;
+        raw=candidate;
+        break;
+      }catch{ /* Try the last compatible mirror. */ }
+    }
+    if(!parsed)return null;
+    if(!parsed.owner && !localStorage.getItem(V2_SAVE_KEY+'.backup')){
+      try { localStorage.setItem(V2_SAVE_KEY+'.backup',raw); } catch { /* Read legacy data in place. */ }
+    }
     const defaults = createInitialV2Save();
     const mergedHome: HomeState = {
       ...createDefaultHomeState(),
@@ -272,6 +380,11 @@ function loadV2Save(): V2SavePayload | null {
     const ownedAvatars = Array.isArray(parsed.ownedAvatars)
       ? Array.from(new Set(['avatar_001', ...parsed.ownedAvatars]))
       : defaults.ownedAvatars;
+    restoreWaist(id, parsed);
+    const ownedWaist = Array.isArray(parsed.ownedWaist)
+      ? [...new Set(parsed.ownedWaist.filter(isWaist))] : [];
+    const equippedWaist = isWaist(parsed.equippedWaist) && ownedWaist.includes(parsed.equippedWaist)
+      ? parsed.equippedWaist : null;
     const ownedFurniture = Array.isArray(parsed.ownedFurniture)
       ? Array.from(new Set([...defaults.ownedFurniture, ...parsed.ownedFurniture]))
       : defaults.ownedFurniture;
@@ -280,6 +393,8 @@ function loadV2Save(): V2SavePayload | null {
       ...parsed,
       ownedDucks,
       ownedAvatars,
+      ownedWaist,
+      equippedWaist,
       ownedFurniture,
       home: mergedHome,
     };
@@ -288,37 +403,42 @@ function loadV2Save(): V2SavePayload | null {
   }
 }
 
-function persistV2SaveFromState(state: GameStoreState): void {
+function persistV2SaveFromState(state: GameStoreState,walletBefore?:number): boolean {
+  if(!state.initialized || !state.user.id)return false;
   try {
+    const stored=localStorage.getItem(V2_SAVE_KEY+'.'+state.user.id);
+    if(stored){
+      const existing=JSON.parse(stored);
+      if(existing.market?.rev>state.market.rev)return false;
+    }
     const payload: V2SavePayload = {
+      owner:state.user.id,
+      market:state.market,
+      marketRecovery:walletBefore!==undefined?{mood:state.user.mood,hunger:state.user.hunger}:undefined,
+      walletBefore,
+      wishes:state.wishes,
+      points:state.points,
       playerName: state.user.nickname,
       coins: state.user.coins,
       bond: state.bond,
       pity: state.gachaPity,
       scene: state.sceneMode,
       equippedDuckId: state.user.duck_id,
+      outingDuckIds: normalizeOutingDucks(state.user.duck_id, state.user.duck_ids),
       equippedAvatarId: state.user.avatar_id,
       ownedDucks: state.ownedDucks,
       ownedAvatars: state.ownedAvatars,
+      ownedWaist: state.ownedWaist,
+      equippedWaist: state.equippedWaist,
       ownedFurniture: state.ownedFurniture,
       home: state.home,
     };
-    localStorage.setItem(V2_SAVE_KEY, JSON.stringify(payload));
+    commitWardrobe(state.user.id,payload);
+    return true;
   } catch {
-    // Ignore storage write error
+    window.dispatchEvent(new Event('duck-town:storage-full'));
+    return false;
   }
-}
-
-function rollGachaRarity(forceSR: boolean, forceSSR: boolean): SkinRarity {
-  if (forceSSR) {
-    return Math.random() < 0.25 ? 'UR' : 'SSR';
-  }
-  if (forceSR) {
-    const r = Math.random();
-    return r < 0.08 ? 'UR' : r < 0.3 ? 'SSR' : 'SR';
-  }
-  const r = Math.random();
-  return r < 0.02 ? 'UR' : r < 0.09 ? 'SSR' : r < 0.25 ? 'SR' : r < 0.55 ? 'R' : 'N';
 }
 
 const initialV2 = createInitialV2Save();
@@ -349,6 +469,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   activeModal: null,
   shopTab: 'bakery',
   selectedPlayerId: null,
+  weather: 'clear',
+  npcDialogId: null,
   soundEnabled: true,
   eyeCareMinutes: null,
   toast: null,
@@ -358,9 +480,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   decorateMode: false,
   selectedFurnUid: null,
   bond: initialV2.bond,
+  wishes:[],points:0,dealing:false,
   gachaPity: initialV2.pity,
   ownedDucks: initialV2.ownedDucks,
   ownedAvatars: initialV2.ownedAvatars,
+  ownedWaist: [],
+  equippedWaist: null,
+  collectionTab: 'duck',
+  openCollection: (modal, tab) => {
+    get().setActiveModal(modal,undefined,tab);
+  },
   ownedFurniture: initialV2.ownedFurniture,
   home: initialV2.home,
   lastGachaResults: [],
@@ -381,9 +510,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }, 3000);
   },
 
-  setActiveModal: (modal, shopTab) => {
+  setActiveModal: (modal, shopTab, collectionTab='duck') => {
     set((state) => ({
       activeModal: modal,
+      collectionTab,
       shopTab: shopTab ?? state.shopTab,
       selectedPlayerId: modal ? null : state.selectedPlayerId,
       toast: modal !== null && modal !== state.activeModal ? null : state.toast,
@@ -398,6 +528,75 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setShopTab: (tab) => set({ shopTab: tab }),
 
   setSelectedPlayerId: (userId) => set({ selectedPlayerId: userId }),
+  setWeather: (weather) => {
+    set({weather});
+    socketClient.syncWeather(weather);
+  },
+  openNpcDialog: (npcId) => set({ npcDialogId: npcId, activeModal: 'npc', selectedPlayerId: null }),
+  wildDuckId: null,
+  currentMap: 'town',
+  pendingMapSpawn: null,
+  openWildDuckDialog: (wildId) => set({ wildDuckId: wildId, activeModal: 'wildDuck', selectedPlayerId: null }),
+  closeWildDuckDialog: () => set({ wildDuckId: null, activeModal: null }),
+  acceptTravelMood: (mood,coins) => {
+    const {user,profileKey}=get();
+    const updated={...user,mood,coins:coins??user.coins};
+    persistLocalSnapshot(profileKey,updated);
+    set({user:updated});
+  },
+  setCurrentMap: async (mapId) => {
+    const def = getMapDef(mapId);
+    const {user,currentMap}=get();
+    if (def.id!==mapId || !def.implemented) {
+      get().showToast('该地区还在建设中');
+      return;
+    }
+    if(currentMap===mapId) {
+      get().setActiveModal(null);
+      return;
+    }
+    rememberLevel(user.id,access(readBook(user.id),user.coins,user.mood));
+    if(readBook(user.id).level<def.unlockLevel){
+      get().showToast('需要达到 Lv.'+def.unlockLevel+' 才能前往'+def.name);
+      return;
+    }
+    const room=await socketClient.switchRoom(roomIdForMap(mapId),def.spawn.x,def.spawn.y);
+    if (!room) { get().showToast('切图未完成，请稍后再试'); return; }
+    const open=[def.spawn,...(regions[mapId]?.stops.map(({x,y})=>({x,y}))??[])].find(
+      pos=>room.players.every(r=>r.userId===user.id||Math.hypot(r.x-pos.x,r.y-pos.y)>95))??def.spawn;
+    const remotePlayers=Object.fromEntries(room.players.filter(r=>r.userId!==user.id).map(r=>[r.userId,r]));
+    set({currentMap:mapId,pendingMapSpawn:open,activeModal:null,selectedPlayerId:null,remotePlayers,
+      localPos:{...open,dir:'down',zone:def.name},roomId:room.roomId,onlineCount:room.players.length||1,
+      walkTarget:null,npcDialogId:null,wildDuckId:null,weather:room.weather??get().weather});
+    get().showToast(def.emoji + ' 已传送：' + def.name);
+  },
+  consumeMapSpawn: () => {
+    const spawn = get().pendingMapSpawn;
+    if (spawn) set({ pendingMapSpawn: null });
+    return spawn;
+  },
+  adoptWildDuck: () => {
+    const state = get();
+    const id = state.wildDuckId;
+    const info = id ? getWildDuckInfo(id) : null;
+    if (!id || !info) {
+      set({ wildDuckId: null, activeModal: null });
+      return;
+    }
+    if (state.ownedDucks.includes(info.skinId)) {
+      get().showToast('🐣 ' + info.name + ' 已经是你的家人啦，去鸭鸭图鉴带它出行吧');
+      adoptWildDuckVisual(id);
+      set({ wildDuckId: null, activeModal: null });
+      return;
+    }
+    set({ ownedDucks: [...state.ownedDucks, info.skinId] });
+    persistV2SaveFromState(get());
+    adoptWildDuckVisual(id);
+    playSound('coin');
+    get().showToast('🐣 ' + info.name + '（' + info.skinLabel + '）已领回家！打开鸭鸭图鉴即可带它出行');
+    set({ wildDuckId: null, activeModal: null });
+  },
+  closeNpcDialog: () => set({ npcDialogId: null, activeModal: null }),
 
   toggleSound: () => {
     const next = !get().soundEnabled;
@@ -448,7 +647,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const cur = get().localPos;
     const tooClose = remoteList.some((r) => Math.hypot(r.x - cur.x, r.y - cur.y) < 120);
     if (tooClose) {
-      const slots: Array<[number, number]> = [
+      const locations=regions[get().currentMap];
+      const slots: Array<[number, number]> = locations ? locations.stops.map(s=>[s.x,s.y]) : get().currentMap!=='town'
+        ? [[1000,1320],[1400,1320],[960,1450],[1440,1450],[1190,1480]]
+        : [
         [1085, 935],
         [1315, 935],
         [1135, 978],
@@ -464,7 +666,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       );
       if (openSlot) {
         const [nx, ny] = openSlot;
-        const zone = getZoneName(nx, ny);
+        const zone = zoneAt(get().currentMap,nx,ny);
         set({ localPos: { x: nx, y: ny, dir: cur.dir, zone } });
         gameEventBus.emit('game:teleport', { x: nx, y: ny, silent: true });
         socketClient.emitMove(nx, ny, cur.dir);
@@ -516,7 +718,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     gameEventBus.emit('game:remoteMoved', { userId, x, y, dir, zone, ...(pose3d ?? {}) });
   },
 
-  updateRemotePlayerProfile: (userId, nickname, avatarId, duckId) => {
+  updateRemotePlayerProfile: (userId, nickname, avatarId, duckId, duckIds) => {
     if (userId === get().user.id) return;
     set((state) => {
       const existing = state.remotePlayers[userId];
@@ -524,11 +726,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       return {
         remotePlayers: {
           ...state.remotePlayers,
-          [userId]: { ...existing, nickname, avatarId, duckId },
+          [userId]: { ...existing, nickname, avatarId, duckId, ...(duckIds ? { duckIds } : {}) },
         },
       };
     });
-    gameEventBus.emit('game:remoteProfileUpdated', { userId, nickname, avatarId, duckId });
+    gameEventBus.emit('game:remoteProfileUpdated', { userId, nickname, avatarId, duckId, duckIds });
   },
 
   setFriendsState: (friends, pendingRequests) => set({ friends, pendingRequests }),
@@ -556,6 +758,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       }
     }
 
+    if (get().initialized) return;
+    if (trialCode) profileKey = 'study051_' + trialCode;
     set({ serverUrl, profileKey });
 
     const storedUserId = localStorage.getItem(getStorageKey(profileKey));
@@ -563,22 +767,18 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const hostName = window.location.hostname.toLowerCase();
     const isLocalHost = hostName === '127.0.0.1' || hostName === 'localhost' || hostName === '::1' || hostName === '';
     const staticPreviewMode = !explicitServerParam && isLoopbackServer(serverUrl) && !window.electronAPI && (window.location.protocol === 'https:' || !isLocalHost);
-    let offlineMode = staticPreviewMode;
+    let offlineMode = !!trialCode || staticPreviewMode;
 
-    if (staticPreviewMode) {
+    if (offlineMode) {
       activeUser = loadOfflineFallback(profileKey);
     } else {
       try {
         if (storedUserId) {
-          try {
-            activeUser = await withTimeout(apiGetUser(serverUrl, storedUserId), 1200);
-          } catch {
-            activeUser = null;
-          }
-        }
-        if (!activeUser) {
+          // A slow lookup must never replace the saved player with a new guest.
+          activeUser = await withTimeout(apiGetUser(serverUrl,storedUserId),6500);
+        } else {
           const defaultName = profileKey === 'default' ? undefined : `小朋友_${profileKey}`;
-          activeUser = await withTimeout(apiCreateGuest(serverUrl, defaultName), 1200);
+          activeUser = await withTimeout(apiCreateGuest(serverUrl,defaultName),5000);
         }
         localStorage.setItem(getStorageKey(profileKey), activeUser.id);
         persistLocalSnapshot(profileKey, activeUser);
@@ -588,20 +788,48 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       }
     }
 
-    const savedV2 = loadV2Save();
+    const scopedKey=V2_SAVE_KEY+'.'+activeUser.id;
+    const old=localStorage.getItem(scopedKey);
+    if(old&&!localStorage.getItem(scopedKey+'.beforeMarket')){
+      try{
+        if(!JSON.parse(old).market)localStorage.setItem(scopedKey+'.beforeMarket',old);
+      }catch{ /* The normal save loader handles damaged historical data. */ }
+    }
+    const savedV2 = loadV2Save(activeUser.id);
     if (savedV2) {
+      // One scoped write commits both inventory and balance. Recover an interrupted profile mirror.
+      if(offlineMode && savedV2.owner===activeUser.id && savedV2.walletBefore===activeUser.coins &&
+        Number.isSafeInteger(savedV2.coins) && savedV2.coins!>=0){
+        activeUser={...activeUser,...savedV2.marketRecovery,coins:savedV2.coins!};
+        persistLocalSnapshot(profileKey,activeUser);
+      }
       set({
+        wishes:Array.isArray(savedV2.wishes)?savedV2.wishes.filter(k=>isWaist(k)||Object.hasOwn(DUCK_SKIN_V2_MAP,k)||Object.hasOwn(AVATAR_SKIN_V2_MAP,k)):[],
+        points:Number.isSafeInteger(savedV2.points)?Math.max(0,savedV2.points!):0,
         bond: savedV2.bond,
         gachaPity: savedV2.pity,
         ownedDucks: savedV2.ownedDucks,
         ownedAvatars: savedV2.ownedAvatars,
+        ownedWaist: savedV2.ownedWaist,
+        equippedWaist: savedV2.equippedWaist,
         ownedFurniture: savedV2.ownedFurniture,
         home: savedV2.home,
       });
     }
 
+    activeUser = {
+      ...activeUser,
+      duck_ids: normalizeOutingDucks(
+        activeUser.duck_id,
+        activeUser.duck_ids?.length ? activeUser.duck_ids : savedV2?.outingDuckIds
+      ),
+    };
+
     set({
       initialized: true,
+      market:savedV2?.market?.version===1?savedV2.market:emptyBag(),
+      marketRemote:!offlineMode||!activeUser.id.startsWith('local_'),
+      marketPending:!!localStorage.getItem(scopedKey+'.market-pending'),
       offlineMode,
       user: activeUser,
     });
@@ -611,9 +839,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       nickname: activeUser.nickname,
       avatarId: activeUser.avatar_id,
       duckId: activeUser.duck_id,
+      duckIds: activeUser.duck_ids,
     });
 
     if (!offlineMode) {
+      void get().marketAction();
       try {
         const [friendsData, leaderboard] = await Promise.all([
           apiGetFriends(serverUrl, activeUser.id),
@@ -633,6 +863,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         nickname: activeUser.nickname,
         avatarId: activeUser.avatar_id,
         duckId: activeUser.duck_id,
+        duckIds: activeUser.duck_ids,
         roomId: DEFAULT_ROOM_ID,
         x: get().localPos.x,
         y: get().localPos.y,
@@ -654,21 +885,25 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   updateProfile: async (patch) => {
     const { serverUrl, profileKey, user, offlineMode } = get();
+    const nextLead = patch.duck_id ?? user.duck_id;
+    const nextOuting = normalizeOutingDucks(nextLead, patch.duck_ids ?? user.duck_ids);
     let updated: UserProfile = {
       ...user,
       nickname: patch.nickname ?? user.nickname,
       avatar_id: patch.avatar_id ?? user.avatar_id,
-      duck_id: patch.duck_id ?? user.duck_id,
+      duck_id: nextLead,
+      duck_ids: nextOuting,
     };
 
     if (!offlineMode) {
       try {
-        updated = await apiUpdateProfile(serverUrl, user.id, patch);
+        updated = await apiUpdateProfile(serverUrl, user.id, { ...patch, duck_ids: nextOuting });
       } catch (err) {
         set({ offlineMode: true });
         get().showToast('已切换到离线漫游，形象会保存在本地');
       }
     }
+    updated = { ...updated, duck_ids: normalizeOutingDucks(updated.duck_id, updated.duck_ids ?? nextOuting) };
 
     persistLocalSnapshot(profileKey, updated);
     set({ user: updated });
@@ -678,23 +913,26 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       nickname: updated.nickname,
       avatarId: updated.avatar_id,
       duckId: updated.duck_id,
+      duckIds: updated.duck_ids,
     });
-    socketClient.emitProfileUpdate(updated.nickname, updated.avatar_id, updated.duck_id);
+    socketClient.emitProfileUpdate(updated.nickname, updated.avatar_id, updated.duck_id, updated.duck_ids);
   },
 
   switchDuck: async (duckId) => {
     const { user, serverUrl, profileKey, offlineMode } = get();
     const duckMeta = getAnyDuckDisplay(duckId);
-    let updated: UserProfile = { ...user, duck_id: duckMeta.id };
+    const nextOuting = normalizeOutingDucks(duckMeta.id, user.duck_ids);
+    let updated: UserProfile = { ...user, duck_id: duckMeta.id, duck_ids: nextOuting };
 
     if (!offlineMode) {
       try {
-        updated = await apiUpdateProfile(serverUrl, user.id, { duck_id: duckMeta.id });
+        updated = await apiUpdateProfile(serverUrl, user.id, { duck_id: duckMeta.id, duck_ids: nextOuting });
       } catch (err) {
         set({ offlineMode: true });
         get().showToast('已切换到离线漫游，柯尔鸭会保存在本地');
       }
     }
+    updated = { ...updated, duck_ids: normalizeOutingDucks(updated.duck_id, updated.duck_ids ?? nextOuting) };
 
     persistLocalSnapshot(profileKey, updated);
     set({ user: updated });
@@ -704,10 +942,42 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       nickname: updated.nickname,
       avatarId: updated.avatar_id,
       duckId: updated.duck_id,
+      duckIds: updated.duck_ids,
     });
     gameEventBus.emit('game:spawnParticles', { kind: 'sparkles' });
-    socketClient.emitDuckChangeSkin(updated.duck_id);
+    socketClient.emitDuckChangeSkin(updated.duck_id, updated.duck_ids);
     get().showToast(`🦆 已切换为「${duckMeta.label}」！`);
+  },
+
+  toggleOutingDuck: async (duckId) => {
+    const { user } = get();
+    const current = normalizeOutingDucks(user.duck_id, user.duck_ids);
+    if (duckId === current[0]) {
+      get().showToast('👑 领队鸭固定在队伍中，可在图鉴里切换领队');
+      return;
+    }
+    const duckMeta = getAnyDuckDisplay(duckId);
+    let next: string[];
+    if (current.includes(duckId)) {
+      next = current.filter((id) => id !== duckId);
+    } else {
+      if (current.length >= MAX_OUTING_DUCKS) {
+        get().showToast(`🦆 最多同时带 ${MAX_OUTING_DUCKS} 只鸭子出行，先让一只回家休息吧`);
+        return;
+      }
+      if (DUCK_SKIN_V2_MAP[duckId] && !get().ownedDucks.includes(duckId) && duckId !== 'duck_001') {
+        get().showToast('🔒 尚未解锁该皮肤，先去金币扭蛋抽一发吧！');
+        return;
+      }
+      next = [...current, duckId];
+    }
+    await get().updateProfile({ duck_ids: next });
+    playSound('quack');
+    get().showToast(
+      next.includes(duckId)
+        ? `🦆 「${duckMeta.label}」加入出行队伍（${next.length}/${MAX_OUTING_DUCKS}）`
+        : `🏠 「${duckMeta.label}」回家休息了（${next.length}/${MAX_OUTING_DUCKS}）`
+    );
   },
 
   sendEmote: (emoteId) => {
@@ -791,7 +1061,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   teleportToFriend: async (targetUserId) => {
-    const res = await socketClient.emitFriendTeleport(targetUserId);
+    const {user}=get();
+    const limit=access(readBook(user.id),user.coins,user.mood);
+    const res = await socketClient.emitFriendTeleport(targetUserId,limit);
+    const requested=res.roomId?.split('_')[2];
+    if(res.ok && requested?.startsWith('map') && getMapDef(requested).unlockLevel>limit){
+      const here=get();
+      await socketClient.switchRoom(here.roomId,here.localPos.x,here.localPos.y);
+      get().showToast('完成前一站旅程后就能去找好友了');
+      return;
+    }
     if (!res.ok) {
       get().showToast(res.error || '暂时无法传送到好友身边');
       return;
@@ -799,7 +1078,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     playSound('click_pop');
     set({ activeModal: null, sceneMode: 'town', decorateMode: false, selectedFurnUid: null });
     gameEventBus.emit('game:setInputLocked', { locked: false });
-    gameEventBus.emit('game:teleport', {
+    const destMap=res.roomId?.split('_')[2];
+    const friendMap=destMap?.startsWith('map') ? destMap : 'town';
+    if(get().currentMap!==friendMap && getMapDef(friendMap).id===friendMap) {
+      set({currentMap:friendMap,pendingMapSpawn:{x:res.x,y:res.y}});
+    } else gameEventBus.emit('game:teleport', {
       x: res.x,
       y: res.y,
       label: res.targetNickname ? `好友「${res.targetNickname}」身边` : res.zone,
@@ -819,60 +1102,83 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
   },
 
+  market:emptyBag(),
+  marketBusy:false,
+  marketPending:false,
+  marketRemote:false,
+  marketAction: async (intent,expectedRev) => {
+    const s=get();
+    if(!s.initialized||s.marketBusy)return false;
+    const userId=s.user.id;
+    const scoped=V2_SAVE_KEY+'.'+userId;
+    const orderKey=scoped+'.market-pending';
+    const remote=s.marketRemote;
+    const pending=remote?localStorage.getItem(orderKey):null;
+    if(!remote&&s.offlineMode&&intent?.type==='buy'&&s.user.coins<intent.price){
+      recordOrder(intent,s.user.coins,s.user.coins,false,'金币不足');
+      s.showToast('金币不足，去游乐场赚金币吧');return false;
+    }
+    const order:Order|undefined=pending?JSON.parse(pending):intent?{
+      id:crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"),rev:expectedRev??s.market.rev,intent,
+    }:undefined;
+    if(!order&&!remote)return true;
+    set({marketBusy:true});
+    try{
+      let result:Receipt;
+      if(remote){
+        if(order&&!pending)localStorage.setItem(orderKey,JSON.stringify(order));
+        const response=await fetch(s.serverUrl.replace(/\/+$/,'')+'/api/market',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({userId,order}),signal:AbortSignal.timeout(5500)
+        });
+        if(response.status===404){
+          if(!pending)localStorage.removeItem(orderKey);
+          s.showToast('联机商店需要 0.5.0 服务端，请更新后再试');
+          return false;
+        }
+        if(!response.ok)throw new Error('connection');
+        result=await response.json();
+        if(!result.bag||!result.wallet)throw new Error('response');
+      }else{
+        // All offline state is committed to one owner-scoped entry before publishing it.
+        const latest=loadV2Save(userId);
+        if(latest?.market&&latest.market.rev!==s.market.rev){
+          s.showToast('另一个窗口已修改背包，请重新进入游戏');
+          return false;
+        }
+        result=transact(s.user,s.market,order!);
+      }
+      const current=get();
+      if(current.user.id!==userId || result.bag.rev<current.market.rev)return false;
+      const user={...current.user,...result.wallet};
+      const change={market:result.bag,user};
+      if(!persistV2SaveFromState({...current,...change},remote?undefined:current.user.coins)){
+        throw new Error('storage');
+      }
+      persistLocalSnapshot(current.profileKey,user);
+      set(change);
+      if (order && trialCode) {
+        recordOrder(order.intent,current.user.coins,user.coins,!!current.market.room[order.intent.item],
+          result.ok ? undefined : result.message);
+      }
+      if(remote)localStorage.removeItem(orderKey);
+      set({marketPending:false});
+      if(!result.ok||pending||intent?.type==='wear'||intent?.type==='store'){
+        s.showToast(pending&&result.ok?'已核对上次操作，背包已更新':result.message);
+      }
+      if(result.ok&&order?.intent.type==='buy')playSound('coin');
+      return result.ok&&!pending;
+    }catch{
+      set({marketPending:remote&&!!localStorage.getItem(orderKey)});
+      s.showToast(remote?'商店暂未连接，请在背包核对上次操作':'存档空间不足，本次操作未完成');
+      return false;
+    }finally{
+      set({marketBusy:false});
+    }
+  },
   buyItem: async (itemId) => {
-    const { serverUrl, profileKey, user, offlineMode } = get();
-    const meta = SHOP_ITEMS.find((i) => i.id === itemId);
-    if (!meta) return false;
-
-    if (offlineMode) {
-      if (user.coins < meta.price) {
-        get().showToast('金币不足，去游乐场玩小游戏赚金币吧！');
-        return false;
-      }
-      const nextUser: UserProfile = {
-        ...user,
-        coins: user.coins - meta.price,
-        hunger: Math.min(100, user.hunger + meta.hungerDelta),
-        mood: Math.min(100, user.mood + meta.moodDelta),
-      };
-      persistLocalSnapshot(profileKey, nextUser);
-      set({ user: nextUser });
-      persistV2SaveFromState(get());
-      playSound('feed_happy');
-      gameEventBus.emit('game:spawnParticles', { kind: 'hearts' });
-      get().showToast(`🛍️ 购买「${meta.name}」成功！柯尔鸭超开心~`);
-      return true;
-    }
-
-    try {
-      const res = await apiBuyShopItem(serverUrl, user.id, itemId);
-      persistLocalSnapshot(profileKey, res.user);
-      set({ user: res.user });
-      persistV2SaveFromState(get());
-      playSound('feed_happy');
-      gameEventBus.emit('game:spawnParticles', { kind: 'hearts' });
-      get().showToast(`🛍️ 购买「${res.item.name}」成功！饱食度与心情提升啦~`);
-      return true;
-    } catch (err) {
-      set({ offlineMode: true });
-      const nextUser: UserProfile = {
-        ...get().user,
-        coins: get().user.coins - meta.price,
-        hunger: Math.min(100, get().user.hunger + meta.hungerDelta),
-        mood: Math.min(100, get().user.mood + meta.moodDelta),
-      };
-      if (nextUser.coins < 0) {
-        get().showToast('金币不足，去游乐场玩小游戏赚金币吧！');
-        return false;
-      }
-      persistLocalSnapshot(profileKey, nextUser);
-      set({ user: nextUser });
-      persistV2SaveFromState(get());
-      playSound('feed_happy');
-      gameEventBus.emit('game:spawnParticles', { kind: 'hearts' });
-      get().showToast(`🛍️ 购买「${meta.name}」成功！已保存到本地漫游档案`);
-      return true;
-    }
+    const item=products.get(itemId);
+    return item?get().marketAction({type:'buy',item:item.id,stand:item.stand,price:item.price}):false;
   },
 
   submitMiniGameResult: async (score) => {
@@ -1033,7 +1339,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const ok = await get().adjustCoins(amount, 0);
     if (ok) {
       playSound('coin');
-      get().showToast(`🪙 领取了 ${amount} 体验金币，快去试试 200 款皮肤扭蛋吧！`);
+      get().showToast(`🪙 领取了 ${amount} 体验金币，可以抽皮肤或腰饰了！`);
     }
   },
 
@@ -1063,76 +1369,111 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
   },
 
+  toggleWish:skin=>{
+    const s=get();
+    if(!usePrefs.getState().wishlist || s.dealing)return;
+    const wishes=s.wishes.includes(skin)?s.wishes.filter(k=>k!==skin):[...s.wishes,skin];
+    if(persistV2SaveFromState({...s,wishes}))set({wishes});
+  },
+
+  trade:async operation=>{
+    const s=get();
+    if(s.dealing || !s.initialized)return false;
+    const key='duckTown.pending.wardrobe.'+s.user.id;
+    set({dealing:true});
+    try {
+      const previous=localStorage.getItem(key);
+      const standardDraw=operation.action==='draw' && operation.payout==='coins';
+      const fitting=operation.action==='equipWaist';
+      if(!previous && (operation.action==='refund' || operation.action==='exchange') && !usePrefs.getState().wishlist)return false;
+      if(!previous && operation.action==='read' && (s.offlineMode || !s.connected))return true;
+      const info:WardrobeRequest=previous?JSON.parse(previous):{
+        id:crypto.randomUUID(),operation,legacy:[...s.ownedDucks,...s.ownedAvatars],pity:s.gachaPity
+      };
+      const local=s.offlineMode && !previous && (standardDraw || fitting || s.user.id.startsWith('local_'));
+      if(local && !s.user.id.startsWith('local_') && operation.action==='draw' && operation.pool==='waist'){
+        s.showToast('联机角色恢复连接后即可抽取腰饰');
+        return false;
+      }
+      if(!local && !s.connected){
+        s.showToast('恢复连接后即可继续兑换');
+        return false;
+      }
+      if(!local && !previous && operation.action!=='read')localStorage.setItem(key,JSON.stringify(info));
+      const reply=local ? applyOperation({owned:[...info.legacy,...s.ownedWaist],equippedWaist:s.equippedWaist,points:s.points,pity:s.gachaPity},s.user.coins,info)
+        : await socketClient.wardrobe(info);
+      if(!reply.ok){
+        localStorage.removeItem(key);
+        const unsupported=info.operation.action==='draw' && info.operation.pool==='waist' && reply.error==='请选择扭蛋池';
+        s.showToast(unsupported?'请连接支持腰饰的 0.4.3 或更新版服务端':reply.error);
+        return false;
+      }
+      const current=get();
+      if(current.user.id!==s.user.id)return false;
+      const owned=new Set([...reply.owned,...current.ownedDucks,...current.ownedAvatars]);
+      // Older servers do not send waist fields. Preserve the existing local collection in that case.
+      const hasWaist = Object.hasOwn(reply, 'equippedWaist');
+      const ownedWaist = hasWaist ? [...owned].filter(isWaist) : current.ownedWaist;
+      const active = hasWaist ? reply.equippedWaist : current.equippedWaist;
+      const equippedWaist = active && ownedWaist.includes(active) ? active : null;
+      const coinsBack=info.operation.action==='draw' && info.operation.payout==='coins';
+      const results:GachaResultItem[]=reply.draws.map(d=>({
+        pool:isWaist(d.id)?'waist':d.id.startsWith('duck_')?'duck':'avatar',
+        skin:WAIST_BY_ID.get(d.id)??DUCK_SKIN_V2_MAP[d.id]??AVATAR_SKIN_V2_MAP[d.id],isNew:d.isNew,
+        credit:coinsBack?0:d.credit,refund:coinsBack?d.credit:0
+      }));
+      const update:Partial<GameStoreState>={
+        ownedWaist, equippedWaist,
+        ownedDucks:[...owned].filter(id=>id.startsWith('duck_')),
+        ownedAvatars:[...owned].filter(id=>id.startsWith('avatar_')),
+        wishes:current.wishes.filter(id=>!owned.has(id)),points:reply.points,gachaPity:reply.pity,
+        user:{...current.user,coins:reply.coins}
+      };
+      if(info.operation.action==='draw'){
+        update.lastGachaResults=results;
+        update.lastGachaRefund=results.reduce((sum,item)=>sum+item.refund,0);
+      }
+      if(!persistV2SaveFromState({...current,...update},local?s.user.coins:undefined))return false;
+      persistLocalSnapshot(current.profileKey,update.user!);
+      set(update);
+      localStorage.removeItem(key);
+      if(previous)s.showToast('已恢复上一笔衣橱结算');
+      else if(info.operation.action==='draw'){
+        if(results.some(r=>r.skin.rarity==='SSR'||r.skin.rarity==='UR'))playFanfare();
+        else playSound('coin');
+        const settlement=coinsBack?'返还 '+update.lastGachaRefund+' 金币':'心愿值 '+reply.points;
+        s.showToast('扭蛋完成，新增 '+results.filter(r=>r.isNew).length+' 款，'+settlement);
+      }
+      else if(operation.action==='equipWaist'){
+        playSound('click_pop');
+        s.showToast(equippedWaist ? '已经挂上「'+WAIST_BY_ID.get(equippedWaist)?.name+'」' : '腰饰已摘下');
+      }
+      else if(operation.action!=='read')s.showToast('衣橱已更新，剩余 '+reply.points+' 心愿值');
+      return !previous;
+    } catch {
+      s.showToast('衣橱结算暂未确认，可重试上一笔');
+      return false;
+    } finally { set({dealing:false}); }
+  },
+
   pullGacha: async (pool, count) => {
-    const cost = count === 10 ? GACHA_CONFIG_V2.ten_cost : GACHA_CONFIG_V2.single_cost;
-    const state = get();
-    if (state.user.coins < cost) {
-      get().showToast('🪙 金币不足！点击「+500 体验金币」或去游乐场赚金币吧');
-      return { ok: false, results: [], totalRefund: 0 };
+    const payout=usePrefs.getState().wishlist?'points':'coins';
+    const ok=await get().trade({action:'draw',pool,count,payout});
+    return {ok,results:ok?get().lastGachaResults:[],totalRefund:ok?get().lastGachaRefund:0};
+  },
+
+  equipWaist: async id => {
+    const s = get();
+    if (id!==null && (!isWaist(id) || !s.ownedWaist.includes(id))) {
+      s.showToast('请先收集这件腰饰');
+      return;
     }
-
-    const poolArr = pool === 'duck' ? DUCK_SKINS_V2 : AVATAR_SKINS_V2;
-    const ownedSet = new Set(pool === 'duck' ? state.ownedDucks : state.ownedAvatars);
-    let pity = state.gachaPity;
-    let gotSR = false;
-    let totalRefund = 0;
-    const results: GachaResultItem[] = [];
-
-    for (let i = 0; i < count; i += 1) {
-      pity += 1;
-      const forceSR = count === 10 && i === 9 && !gotSR;
-      const forceSSR = pity >= GACHA_CONFIG_V2.pity_ssr_pulls;
-      const rarity = rollGachaRarity(forceSR, forceSSR);
-      if (rarity === 'SSR' || rarity === 'UR') {
-        pity = 0;
-      }
-      if (rarity === 'SR' || rarity === 'SSR' || rarity === 'UR') {
-        gotSR = true;
-      }
-      const candidates = poolArr.filter((s) => s.rarity === rarity);
-      const picked = candidates[Math.floor(Math.random() * candidates.length)] ?? poolArr[0];
-      const isNew = !ownedSet.has(picked.id);
-      let refund = 0;
-      if (isNew) {
-        ownedSet.add(picked.id);
-      } else {
-        refund = GACHA_CONFIG_V2.duplicate_refund[picked.rarity] ?? 15;
-        totalRefund += refund;
-      }
-      results.push({ pool, skin: picked, isNew, refund });
-    }
-
-    const netDelta = -cost + totalRefund;
-    const coinOk = await get().adjustCoins(netDelta, 0);
-    if (!coinOk) {
-      return { ok: false, results: [], totalRefund: 0 };
-    }
-
-    const ownedList = Array.from(ownedSet);
-    set({
-      gachaPity: pity,
-      ownedDucks: pool === 'duck' ? ownedList : get().ownedDucks,
-      ownedAvatars: pool === 'avatar' ? ownedList : get().ownedAvatars,
-      lastGachaResults: results,
-      lastGachaRefund: totalRefund,
-    });
-    persistV2SaveFromState(get());
-
-    const hasHighRarity = results.some((r) => r.skin.rarity === 'SSR' || r.skin.rarity === 'UR');
-    if (hasHighRarity) {
-      playFanfare();
-    } else {
-      playSound('coin');
-    }
-
-    const newCount = results.filter((r) => r.isNew).length;
-    get().showToast(
-      `🎰 扭蛋完成！获得 ${newCount} 款新皮肤${totalRefund > 0 ? `，重复返还 +${totalRefund} 🪙` : ''}`
-    );
-    return { ok: true, results, totalRefund };
+    if (id===s.equippedWaist) return;
+    await s.trade({action:'equipWaist', id});
   },
 
   equipV2Skin: async (pool, skinId) => {
+    if(pool==='waist')return get().equipWaist(skinId);
     if (pool === 'duck') {
       const skin = DUCK_SKIN_V2_MAP[skinId];
       if (!skin) return;
@@ -1199,6 +1540,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const maxY = meta?.layer === 'wall' ? 275 : HOME_HEIGHT - 45;
     const nx = Math.max(60, Math.min(HOME_WIDTH - 60, snap(x)));
     const ny = Math.max(minY, Math.min(maxY, snap(y)));
+    if(meta&&!target.id.includes('rug')&&Object.values(get().market.room).some(
+      pt=>Math.abs(pt.x-nx)<meta.w*target.scale*.42+15&&Math.abs(pt.y-ny)<meta.h*target.scale*.36+13
+    ))return;
     set((s) => ({
       home: {
         ...s.home,
@@ -1327,3 +1671,17 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     get().showToast('🌾 投喂柯尔鸭成功！亲密度 +2，金币 +15');
   },
 }));
+
+if (trialCode) {
+  window.addEventListener('duck-town:trial-full', () => {
+    useGameStore.getState().showToast('试玩记录无法保存，本场请改用人工记录');
+  });
+  useGameStore.subscribe((state, previous) => {
+    if (!state.initialized) return;
+    if (state.activeModal !== previous.activeModal || state.shopTab !== previous.shopTab) {
+      visit(state.activeModal === 'shop' && state.shopTab !== 'bag' ? state.shopTab : '');
+      if (state.activeModal === 'help') recordGuide();
+    }
+    if (previous.initialized) recordWallet(previous.user.coins, state.user.coins);
+  });
+}

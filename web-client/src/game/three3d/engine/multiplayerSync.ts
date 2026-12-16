@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { DEFAULT_SPAWN, getZoneName } from '../../../constants/catalog';
+import { clearWaist, syncWaist } from '../actors/waist3d';
+import { zoneAt } from '../../maps/places';
+import { DEFAULT_SPAWN } from '../../../constants/catalog';
 import { COZY_HOME_BUILDING } from '../../../constants/catalogV2';
 import { useGameStore } from '../../../store/useGameStore';
 import type { Dir4, Pose3D, RemotePlayer } from '../../../types/game';
@@ -9,12 +11,16 @@ import { snapToWalkableWorld } from '../../pathfinding';
 import {
   cancelEmote3D,
   createNameplateSprite,
+  escortFormationTarget,
+  DUCK_LINE_SPACING,
   ParticleSystem3D,
   startDualEmote3D,
   startV2Action3D,
   updateActorAnimation3D,
   type Actor3D,
+  type EscortDuck3D,
 } from '../choreography3d';
+import { groundHeightAt3D } from '../world/ground3d';
 import { dirToYaw, lerpAngle, normalizeAngle, world2DTo3D, world3DTo2D, yawToDir4 } from '../coords3d';
 import { modelCache3D } from '../modelLoader3d';
 import type { TownWorld3D } from '../sceneWorld3d';
@@ -28,6 +34,7 @@ export interface RemoteEntity3D {
   targetZ3D: number;
   targetYaw: number;
   remoteDuckTarget?: { x: number; z: number; yaw?: number };
+  remoteEscortTargets?: Array<{ x: number; z: number; yaw?: number }>;
 }
 
 export interface MultiplayerSyncOptions {
@@ -63,7 +70,7 @@ export class MultiplayerSync {
   private readonly cameraController: CameraController;
   private readonly swapSeqMap = new WeakMap<Actor3D, { avatar: number; duck: number }>();
   private readonly unsubs: Array<() => void> = [];
-  private localPreviewProfile: { nickname: string; avatarId: string; duckId: string } | null = null;
+  private localPreviewProfile: { nickname: string; avatarId: string; duckId: string; duckIds?: string[] } | null = null;
   private inputController: InputController | null = null;
   private lastEmitMoveAt = 0;
   private disposed = false;
@@ -83,7 +90,8 @@ export class MultiplayerSync {
       safeStart.x,
       safeStart.y,
       dirToYaw(store.localPos.dir || 'down'),
-      true
+      true,
+      store.user.duck_ids
     );
     this.cameraController.snapTo(this.localActor.x, this.localActor.z);
     for (const player of Object.values(store.remotePlayers)) this.upsertRemoteEntity(player);
@@ -102,7 +110,19 @@ export class MultiplayerSync {
     inputController.setInputLocked(useGameStore.getState().activeModal !== null);
   }
 
-  createActor(userId: string, nickname: string, avatarId: string, duckId: string, x2d: number, y2d: number, initialYaw: number, isLocal: boolean): Actor3D {
+  private buildEscortDucks(x: number, z: number, yaw: number, leadId: string, duckIds: string[] | undefined): EscortDuck3D[] {
+    const ids = (duckIds ?? []).filter((id) => id !== leadId);
+    return ids.map((id, slot) => {
+      const rig = modelCache3D.createDuckRigSync(id);
+      const target = escortFormationTarget({ x, z, yaw }, slot);
+      rig.root.position.set(target.x, groundHeightAt3D(target.x, target.z), target.z);
+      rig.root.rotation.y = yaw;
+      this.scene.add(rig.root);
+      return { duckId: id, rig, x: target.x, z: target.z, vx: 0, vz: 0, yaw, phase: slot * 1.7, swimming: false, splashCooldown: 0, slot };
+    });
+  }
+
+  createActor(userId: string, nickname: string, avatarId: string, duckId: string, x2d: number, y2d: number, initialYaw: number, isLocal: boolean, duckIds?: string[]): Actor3D {
     const p3 = world2DTo3D(x2d, y2d);
     const avatarRig = modelCache3D.createAvatarRigSync(avatarId);
     const duckRig = modelCache3D.createDuckRigSync(duckId);
@@ -118,8 +138,8 @@ export class MultiplayerSync {
     if (!isLocal) this.remoteHitboxes.push(hitbox);
     const sinYaw = Math.sin(initialYaw);
     const cosYaw = Math.cos(initialYaw);
-    const duckX = p3.x + cosYaw * 0.95 - sinYaw * 0.85;
-    const duckZ = p3.z - sinYaw * 0.95 - cosYaw * 0.85;
+    const duckX = p3.x - sinYaw * DUCK_LINE_SPACING;
+    const duckZ = p3.z - cosYaw * DUCK_LINE_SPACING;
     avatarRig.root.position.set(p3.x, 0, p3.z);
     avatarRig.root.rotation.y = initialYaw;
     duckRig.root.position.set(duckX, 0, duckZ);
@@ -130,6 +150,7 @@ export class MultiplayerSync {
       x: p3.x, z: p3.z, yaw: initialYaw, speed: 0, walkPhase: 0,
       duckX, duckZ, duckVx: 0, duckVz: 0, duckYaw: initialYaw, duckPhase: 0,
       duckSwimming: false, splashCooldown: 0, emote: null, lastV2Action: null,
+      escortDucks: this.buildEscortDucks(p3.x, p3.z, initialYaw, duckId, duckIds),
     };
   }
 
@@ -142,7 +163,7 @@ export class MultiplayerSync {
     return value;
   }
 
-  swapActorRigs(actor: Actor3D, nickname: string, avatarId: string, duckId: string): void {
+  swapActorRigs(actor: Actor3D, nickname: string, avatarId: string, duckId: string, duckIds?: string[]): void {
     const nicknameChanged = actor.nickname !== nickname;
     actor.nickname = nickname;
     actor.avatarId = avatarId;
@@ -163,6 +184,7 @@ export class MultiplayerSync {
         disposeObjectMaterials(nextRig.root);
         return;
       }
+      clearWaist(actor.avatarRig);
       const previous = actor.avatarRig.root;
       nextRig.root.position.copy(previous.position);
       nextRig.root.rotation.copy(previous.rotation);
@@ -186,14 +208,33 @@ export class MultiplayerSync {
       this.scene.add(nextRig.root);
       actor.duckRig = nextRig;
     }).catch(() => undefined);
+
+    const nextEscortIds = (duckIds ?? [duckId, ...actor.escortDucks.map((escort) => escort.duckId)])
+      .filter((id) => id !== duckId);
+    if (nextEscortIds.join(',') !== actor.escortDucks.map((escort) => escort.duckId).join(',')) {
+      for (const escort of actor.escortDucks) {
+        this.scene.remove(escort.rig.root);
+        disposeObjectMaterials(escort.rig.root);
+      }
+      actor.escortDucks = this.buildEscortDucks(actor.x, actor.z, actor.yaw, duckId, [duckId, ...nextEscortIds]);
+    }
   }
 
   removeActorFromScene(actor: Actor3D): void {
     const index = this.remoteHitboxes.indexOf(actor.hitbox);
     if (index >= 0) this.remoteHitboxes.splice(index, 1);
+    const seq = this.getSwapSeq(actor);
+    seq.avatar++;
+    seq.duck++;
+    clearWaist(actor.avatarRig);
     this.scene.remove(actor.avatarRig.root, actor.duckRig.root);
     disposeObjectMaterials(actor.avatarRig.root);
     disposeObjectMaterials(actor.duckRig.root);
+    for (const escort of actor.escortDucks) {
+      this.scene.remove(escort.rig.root);
+      disposeObjectMaterials(escort.rig.root);
+    }
+    actor.escortDucks = [];
   }
 
   syncLocalProfileFromStore(): void {
@@ -201,9 +242,12 @@ export class MultiplayerSync {
       nickname: useGameStore.getState().user.nickname,
       avatarId: useGameStore.getState().user.avatar_id,
       duckId: useGameStore.getState().user.duck_id,
+      duckIds: useGameStore.getState().user.duck_ids,
     };
-    if (profile.nickname !== this.localActor.nickname || profile.avatarId !== this.localActor.avatarId || profile.duckId !== this.localActor.duckId) {
-      this.swapActorRigs(this.localActor, profile.nickname, profile.avatarId, profile.duckId);
+    const currentIds = [this.localActor.duckId, ...this.localActor.escortDucks.map((escort) => escort.duckId)].join(',');
+    const nextIds = (profile.duckIds ?? [profile.duckId]).join(',');
+    if (profile.nickname !== this.localActor.nickname || profile.avatarId !== this.localActor.avatarId || profile.duckId !== this.localActor.duckId || currentIds !== nextIds) {
+      this.swapActorRigs(this.localActor, profile.nickname, profile.avatarId, profile.duckId, profile.duckIds);
     }
   }
 
@@ -213,8 +257,15 @@ export class MultiplayerSync {
     this.lastEmitMoveAt = now;
     const p2 = world3DTo2D(this.localActor.x, this.localActor.z);
     const dir: Dir4 = yawToDir4(this.localActor.yaw);
-    const pose: Pose3D = { yaw: this.localActor.yaw, speed: this.localActor.speed, duckX: this.localActor.duckX, duckZ: this.localActor.duckZ, duckYaw: this.localActor.duckYaw };
-    useGameStore.getState().setLocalPos(Math.round(p2.x), Math.round(p2.y), dir, getZoneName(Math.round(p2.x), Math.round(p2.y)), pose);
+    const pose: Pose3D = {
+      yaw: this.localActor.yaw,
+      speed: this.localActor.speed,
+      duckX: this.localActor.duckX,
+      duckZ: this.localActor.duckZ,
+      duckYaw: this.localActor.duckYaw,
+      ducks: this.localActor.escortDucks.map((escort) => ({ x: escort.x, z: escort.z, yaw: escort.yaw })),
+    };
+    useGameStore.getState().setLocalPos(Math.round(p2.x), Math.round(p2.y), dir, zoneAt(useGameStore.getState().currentMap, p2.x, p2.y), pose);
   }
 
   private upsertRemoteEntity(player: RemotePlayer): void {
@@ -228,10 +279,13 @@ export class MultiplayerSync {
       existing.targetZ3D = p3.z;
       existing.targetYaw = yaw;
       existing.remoteDuckTarget = typeof player.duckX === 'number' && typeof player.duckZ === 'number' ? { x: player.duckX, z: player.duckZ, yaw: player.duckYaw } : existing.remoteDuckTarget;
-      if (existing.actor.nickname !== player.nickname || existing.actor.avatarId !== player.avatarId || existing.actor.duckId !== player.duckId) this.swapActorRigs(existing.actor, player.nickname, player.avatarId, player.duckId);
+      if (Array.isArray(player.ducks)) existing.remoteEscortTargets = player.ducks;
+      const escortChanged = player.duckIds !== undefined
+        && player.duckIds.filter((id) => id !== player.duckId).join(',') !== existing.actor.escortDucks.map((escort) => escort.duckId).join(',');
+      if (existing.actor.nickname !== player.nickname || existing.actor.avatarId !== player.avatarId || existing.actor.duckId !== player.duckId || escortChanged) this.swapActorRigs(existing.actor, player.nickname, player.avatarId, player.duckId, player.duckIds);
       return;
     }
-    const actor = this.createActor(player.userId, player.nickname, player.avatarId, player.duckId, player.x, player.y, yaw, false);
+    const actor = this.createActor(player.userId, player.nickname, player.avatarId, player.duckId, player.x, player.y, yaw, false, player.duckIds);
     if (typeof player.duckX === 'number' && typeof player.duckZ === 'number') {
       actor.duckX = player.duckX;
       actor.duckZ = player.duckZ;
@@ -240,6 +294,7 @@ export class MultiplayerSync {
     this.remoteEntities.set(player.userId, {
       data: player, actor, targetX3D: p3.x, targetZ3D: p3.z, targetYaw: yaw,
       remoteDuckTarget: typeof player.duckX === 'number' && typeof player.duckZ === 'number' ? { x: player.duckX, z: player.duckZ, yaw: player.duckYaw } : undefined,
+      remoteEscortTargets: Array.isArray(player.ducks) ? player.ducks : undefined,
     });
   }
 
@@ -252,11 +307,19 @@ export class MultiplayerSync {
         this.localActor.x = p3.x;
         this.localActor.z = p3.z;
         this.localActor.speed = 0;
-        this.localActor.duckX = p3.x + Math.cos(this.localActor.yaw) * 0.95 - Math.sin(this.localActor.yaw) * 0.85;
-        this.localActor.duckZ = p3.z - Math.sin(this.localActor.yaw) * 0.95 - Math.cos(this.localActor.yaw) * 0.85;
+        this.localActor.duckX = p3.x - Math.sin(this.localActor.yaw) * DUCK_LINE_SPACING;
+        this.localActor.duckZ = p3.z - Math.cos(this.localActor.yaw) * DUCK_LINE_SPACING;
         this.localActor.duckVx = 0;
         this.localActor.duckVz = 0;
         this.localActor.duckYaw = this.localActor.yaw;
+        for (const escort of this.localActor.escortDucks) {
+          const target = escortFormationTarget(this.localActor, escort.slot);
+          escort.x = target.x;
+          escort.z = target.z;
+          escort.vx = 0;
+          escort.vz = 0;
+          escort.yaw = this.localActor.yaw;
+        }
         this.cameraController.snapTo(p3.x, p3.z);
         this.particles.burst(p3.x, 1, p3.z, 'sparkles', 10);
         useGameStore.getState().setWalkTarget(null);
@@ -266,8 +329,8 @@ export class MultiplayerSync {
         this.inputController?.clearWaypointsAndPending();
         this.inputController?.startWalkTo2D(x, y);
       }),
-      gameEventBus.on('game:localProfileUpdated', ({ nickname, avatarId, duckId }) => { this.localPreviewProfile = null; this.swapActorRigs(this.localActor, nickname, avatarId, duckId); }),
-      gameEventBus.on('game:localProfilePreview', ({ nickname, avatarId, duckId }) => { this.localPreviewProfile = { nickname, avatarId, duckId }; this.swapActorRigs(this.localActor, nickname, avatarId, duckId); }),
+      gameEventBus.on('game:localProfileUpdated', ({ nickname, avatarId, duckId, duckIds }) => { this.localPreviewProfile = null; this.swapActorRigs(this.localActor, nickname, avatarId, duckId, duckIds); }),
+      gameEventBus.on('game:localProfilePreview', ({ nickname, avatarId, duckId, duckIds }) => { this.localPreviewProfile = { nickname, avatarId, duckId, duckIds }; this.swapActorRigs(this.localActor, nickname, avatarId, duckId, duckIds); }),
       gameEventBus.on('game:localEmote', ({ emoteId, text }) => startDualEmote3D(this.localActor, emoteId, text, this.particles, true)),
       gameEventBus.on('game:localV2Action', ({ kind, id }) => startV2Action3D(this.localActor, kind, id, this.particles)),
       gameEventBus.on('game:spawnParticles', ({ targetUserId, kind }) => {
@@ -286,7 +349,7 @@ export class MultiplayerSync {
         const entity = this.remoteEntities.get(userId);
         if (entity) { this.removeActorFromScene(entity.actor); this.remoteEntities.delete(userId); }
       }),
-      gameEventBus.on('game:remoteMoved', ({ userId, x, y, dir, zone, yaw, duckX, duckZ, duckYaw }) => {
+      gameEventBus.on('game:remoteMoved', ({ userId, x, y, dir, zone, yaw, duckX, duckZ, duckYaw, ducks }) => {
         const entity = this.remoteEntities.get(userId);
         if (!entity) return;
         const p3 = world2DTo3D(x, y);
@@ -295,12 +358,13 @@ export class MultiplayerSync {
         entity.targetZ3D = p3.z;
         entity.targetYaw = typeof yaw === 'number' ? yaw : (Math.hypot(p3.x - entity.actor.x, p3.z - entity.actor.z) > 0.15 ? Math.atan2(p3.x - entity.actor.x, p3.z - entity.actor.z) : dirToYaw(dir));
         if (typeof duckX === 'number' && typeof duckZ === 'number') entity.remoteDuckTarget = { x: duckX, z: duckZ, yaw: duckYaw };
+        if (Array.isArray(ducks)) entity.remoteEscortTargets = ducks;
       }),
-      gameEventBus.on('game:remoteProfileUpdated', ({ userId, nickname, avatarId, duckId }) => {
+      gameEventBus.on('game:remoteProfileUpdated', ({ userId, nickname, avatarId, duckId, duckIds }) => {
         const entity = this.remoteEntities.get(userId);
         if (!entity) return;
-        entity.data = { ...entity.data, nickname, avatarId, duckId };
-        this.swapActorRigs(entity.actor, nickname, avatarId, duckId);
+        entity.data = { ...entity.data, nickname, avatarId, duckId, ...(duckIds ? { duckIds } : {}) };
+        this.swapActorRigs(entity.actor, nickname, avatarId, duckId, duckIds);
       }),
       gameEventBus.on('game:remoteEmote', ({ userId, emoteId, text }) => { const actor = this.remoteEntities.get(userId)?.actor; if (actor) startDualEmote3D(actor, emoteId, text, this.particles, false); }),
       gameEventBus.on('game:remoteV2Action', ({ userId, kind, id }) => { const actor = this.remoteEntities.get(userId)?.actor; if (actor) startV2Action3D(actor, kind, id, this.particles); }),
@@ -314,6 +378,8 @@ export class MultiplayerSync {
 
   updateActors(elapsedSec: number, dt: number, cameraOrbitYaw: number): void {
     updateActorAnimation3D(this.localActor, elapsedSec, dt, this.particles, undefined, cameraOrbitYaw);
+    const local = this.localActor;
+    syncWaist(local.avatarRig, useGameStore.getState().equippedWaist, local.walkPhase, local.speed, elapsedSec);
     for (const entity of this.remoteEntities.values()) {
       const dx = entity.targetX3D - entity.actor.x;
       const dz = entity.targetZ3D - entity.actor.z;
@@ -335,7 +401,8 @@ export class MultiplayerSync {
         entity.actor.yaw = lerpAngle(entity.actor.yaw, entity.targetYaw, 1 - Math.exp(-10 * dt));
         entity.actor.speed = 0;
       }
-      updateActorAnimation3D(entity.actor, elapsedSec, dt, this.particles, entity.remoteDuckTarget, cameraOrbitYaw);
+      updateActorAnimation3D(entity.actor, elapsedSec, dt, this.particles, entity.remoteDuckTarget, cameraOrbitYaw, entity.remoteEscortTargets);
+      syncWaist(entity.actor.avatarRig, entity.data.waistId, entity.actor.walkPhase, entity.actor.speed, elapsedSec);
     }
   }
 
@@ -349,6 +416,8 @@ export class MultiplayerSync {
         userId: entity.data.userId, nickname: entity.actor.nickname, x: Math.round(pos.x), y: Math.round(pos.y), duckX: Math.round(duck.x), duckY: Math.round(duck.y),
         dir: yawToDir4(entity.actor.yaw), duckDir: yawToDir4(entity.actor.duckYaw), yaw: Number(entity.actor.yaw.toFixed(3)), duckYaw: Number(entity.actor.duckYaw.toFixed(3)),
         emotePlaying: entity.actor.emote !== null, activeEmoteId: entity.actor.emote?.id ?? null, duckKey: entity.actor.duckId, avatarKey: entity.actor.avatarId,
+        duckKeys: [entity.actor.duckId, ...entity.actor.escortDucks.map((escort) => escort.duckId)],
+        waistId: entity.actor.avatarRig.waist?.userData.itemId ?? null,
         baseAvatarGlb: entity.actor.avatarRig.baseGlbId, baseDuckGlb: entity.actor.duckRig.baseGlbId,
       };
     });

@@ -1,3 +1,6 @@
+import { WAIST_ITEMS } from '../../../game-server/src/waist';
+import { WaistExamples, WaistIcon } from './WaistPreview';
+import { usePrefs } from '../game/preferences';
 import { useState } from 'react';
 import {
   AVATAR_SKINS_V2,
@@ -12,21 +15,28 @@ import { SkinCanvasPreview } from './SkinCanvasPreview';
 
 export function GachaModal() {
   const user = useGameStore((s) => s.user);
+  const wishing=usePrefs(s=>s.wishlist);
   const gachaPity = useGameStore((s) => s.gachaPity);
   const ownedDucks = useGameStore((s) => s.ownedDucks);
   const ownedAvatars = useGameStore((s) => s.ownedAvatars);
-  const lastGachaResults = useGameStore((s) => s.lastGachaResults);
+  const lastDraw = useGameStore((s) => s.lastGachaResults);
+  const ownedWaist = useGameStore(s=>s.ownedWaist);
+  const equippedWaist = useGameStore(s=>s.equippedWaist);
+  const equipWaist = useGameStore(s=>s.equipWaist);
+  const busy = useGameStore(s=>s.dealing);
+  const openCollection = useGameStore(s=>s.openCollection);
   const lastGachaRefund = useGameStore((s) => s.lastGachaRefund);
   const pullGacha = useGameStore((s) => s.pullGacha);
   const equipV2Skin = useGameStore((s) => s.equipV2Skin);
   const claimBonusCoins = useGameStore((s) => s.claimBonusCoins);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
 
-  const [pool, setPool] = useState<SkinPoolType>('duck');
+  const [pool, setPool] = useState<SkinPoolType>(()=>useGameStore.getState().collectionTab);
+  const lastGachaResults = lastDraw[0]?.pool===pool ? lastDraw : [];
   const [pulling, setPulling] = useState(false);
 
-  const ownedCount = pool === 'duck' ? ownedDucks.length : ownedAvatars.length;
-  const totalCount = pool === 'duck' ? DUCK_SKINS_V2.length : AVATAR_SKINS_V2.length;
+  const ownedCount = pool==='waist' ? ownedWaist.length : pool === 'duck' ? ownedDucks.length : ownedAvatars.length;
+  const totalCount = pool==='waist' ? WAIST_ITEMS.length : pool === 'duck' ? DUCK_SKINS_V2.length : AVATAR_SKINS_V2.length;
 
   const handlePull = async (count: 1 | 10) => {
     if (pulling) return;
@@ -48,10 +58,10 @@ export function GachaModal() {
         <div className="px-5 py-3.5 bg-gradient-to-r from-amber-100 via-rose-50 to-purple-100 border-b-2 border-amber-200 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base sm:text-lg font-extrabold text-amber-950">
-              🎰 200款梦幻皮肤金币扭蛋机
+              🎁 小镇盲盒 · 皮肤与腰饰
             </h2>
             <p className="text-[11px] sm:text-xs text-amber-800">
-              单抽 {GACHA_CONFIG_V2.single_cost} 金币 · 十连 {GACHA_CONFIG_V2.ten_cost} 金币（必出 SR+）· 每 {GACHA_CONFIG_V2.pity_ssr_pulls} 抽保底 SSR/UR
+              单抽 {GACHA_CONFIG_V2.single_cost} 金币 · 十连 {GACHA_CONFIG_V2.ten_cost} 金币（必出 SR+）· 三池共享 {GACHA_CONFIG_V2.pity_ssr_pulls} 抽保底 SSR/UR
             </p>
           </div>
           <button
@@ -69,7 +79,7 @@ export function GachaModal() {
 
         {/* Pool Switcher & Stats Bar */}
         <div className="px-5 py-3 bg-amber-50/75 border-b border-amber-200/80 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               data-testid="gacha-pool-duck"
@@ -100,6 +110,12 @@ export function GachaModal() {
             >
               👧 人物造型池 ({AVATAR_SKINS_V2.length}款)
             </button>
+            <button type="button" data-testid="gacha-pool-waist" aria-pressed={pool==='waist'}
+              onClick={()=>{playSound('click_pop');setPool('waist')}}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition border ${pool==='waist'
+                ? 'bg-emerald-700 text-white border-emerald-800' : 'bg-white text-emerald-900 border-emerald-300 hover:bg-emerald-50'}`}>
+              腰饰盲盒 ({WAIST_ITEMS.length}款)
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
@@ -124,7 +140,11 @@ export function GachaModal() {
             <button
               type="button"
               data-testid="btn-gacha-bonus"
-              onClick={() => void claimBonusCoins(500)}
+              disabled={busy || pulling}
+              onClick={async () => {
+                setPulling(true);
+                try { await claimBonusCoins(500); } finally { setPulling(false); }
+              }}
               className="px-2.5 py-1 rounded-full bg-amber-200 hover:bg-amber-300 border border-amber-400 text-amber-950 cursor-pointer transition"
             >
               +500 体验金币
@@ -140,7 +160,7 @@ export function GachaModal() {
               🎲 概率：<b>N 45%</b> · <b>R 30%</b> · <b>SR 16%</b> · <b>SSR 7%</b> · <b>UR 2%</b>
             </span>
             <span>
-              ♻️ 重复返还金币：N +{GACHA_CONFIG_V2.duplicate_refund.N} / R +{GACHA_CONFIG_V2.duplicate_refund.R} / SR +{GACHA_CONFIG_V2.duplicate_refund.SR} / SSR +{GACHA_CONFIG_V2.duplicate_refund.SSR} / UR +{GACHA_CONFIG_V2.duplicate_refund.UR}
+              {wishing?'重复装扮存为心愿值，可在衣橱兑换':'重复装扮返还金币'}　N +{GACHA_CONFIG_V2.duplicate_refund.N} / R +{GACHA_CONFIG_V2.duplicate_refund.R} / SR +{GACHA_CONFIG_V2.duplicate_refund.SR} / SSR +{GACHA_CONFIG_V2.duplicate_refund.SSR} / UR +{GACHA_CONFIG_V2.duplicate_refund.UR}
             </span>
           </div>
 
@@ -148,7 +168,7 @@ export function GachaModal() {
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              disabled={pulling}
+              disabled={pulling || busy}
               data-testid="btn-gacha-single"
               onClick={() => void handlePull(1)}
               className="btn-cute px-6 py-2.5 rounded-2xl bg-gradient-to-b from-amber-200 to-amber-300 border-2 border-amber-500 text-amber-950 font-extrabold text-sm cursor-pointer disabled:opacity-60"
@@ -157,7 +177,7 @@ export function GachaModal() {
             </button>
             <button
               type="button"
-              disabled={pulling}
+              disabled={pulling || busy}
               data-testid="btn-gacha-ten"
               onClick={() => void handlePull(10)}
               className="btn-cute px-7 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 border-2 border-rose-500 text-white font-extrabold text-sm cursor-pointer disabled:opacity-60 shadow-md"
@@ -169,11 +189,11 @@ export function GachaModal() {
               data-testid="btn-gacha-to-wardrobe"
               onClick={() => {
                 playSound('click_pop');
-                setActiveModal('wardrobe_v2');
+                openCollection('wardrobe_v2',pool);
               }}
               className="btn-cute px-4 py-2.5 rounded-2xl bg-white hover:bg-amber-50 border-2 border-amber-300 text-amber-950 font-extrabold text-xs sm:text-sm cursor-pointer"
             >
-              📖 打开 200 款图鉴
+              📖 {pool==='waist'?'配饰图鉴 · 300 款':'皮肤图鉴 · 200 款'}
             </button>
           </div>
 
@@ -184,7 +204,7 @@ export function GachaModal() {
                 <span>🎉 本次扭蛋结果（共 {lastGachaResults.length} 件）</span>
                 {lastGachaRefund > 0 && (
                   <span data-testid="gacha-refund-total" className="text-emerald-700">
-                    ♻️ 重复皮肤共返还 +{lastGachaRefund} 🪙
+                    ♻️ 重复款共返还 +{lastGachaRefund} 🪙
                   </span>
                 )}
               </div>
@@ -192,7 +212,7 @@ export function GachaModal() {
                 {lastGachaResults.map((item, idx) => {
                   const st = RARITY_STYLE[item.skin.rarity];
                   const isEquipped =
-                    item.pool === 'duck'
+                    item.pool === 'waist' ? equippedWaist === item.skin.id : item.pool === 'duck'
                       ? user.duck_id === item.skin.id
                       : user.avatar_id === item.skin.id;
                   return (
@@ -213,15 +233,15 @@ export function GachaModal() {
                             : 'bg-amber-200 text-amber-900'
                         }`}
                       >
-                        {item.isNew ? 'NEW!' : `+${item.refund}🪙`}
+                        {item.isNew ? 'NEW!' : item.credit ? `+${item.credit} 心愿` : `+${item.refund}🪙`}
                       </span>
                       <div className="mt-4">
-                        <SkinCanvasPreview
+                        {item.pool==='waist' ? <WaistIcon id={item.skin.id} size={76}/> : <SkinCanvasPreview
                           pool={item.pool}
                           skinId={item.skin.id}
                           width={76}
                           height={76}
-                        />
+                        />}
                       </div>
                       <div className="text-xs font-extrabold text-amber-950 text-center truncate w-full">
                         {item.skin.name}
@@ -230,24 +250,25 @@ export function GachaModal() {
                       <button
                         type="button"
                         data-testid={`btn-gacha-equip-${item.skin.id}`}
-                        onClick={() => void equipV2Skin(item.pool, item.skin.id)}
+                        disabled={busy}
+                        onClick={() => item.pool==='waist' ? void equipWaist(isEquipped?null:item.skin.id) : void equipV2Skin(item.pool, item.skin.id)}
                         className={`mt-1 w-full py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition border ${
                           isEquipped
                             ? 'bg-emerald-500 text-white border-emerald-600'
                             : 'bg-amber-300 hover:bg-amber-400 text-amber-950 border-amber-500'
                         }`}
                       >
-                        {isEquipped ? '✓ 已穿戴' : '立即穿戴'}
+                        {item.pool==='waist' ? (isEquipped?'已挂上 · 摘下':'挂到腰间') : isEquipped ? '✓ 已穿戴' : '立即穿戴'}
                       </button>
                     </div>
                   );
                 })}
               </div>
             </div>
-          ) : (
+          ) : pool==='waist' ? <WaistExamples/> : (
             <div className="rounded-2xl border-2 border-dashed border-amber-300/80 bg-amber-50/40 py-10 flex flex-col items-center justify-center gap-2 text-amber-800">
               <span className="text-4xl">🎁</span>
-              <span className="text-sm font-bold">选择卡池并点击「单抽」或「十连抽」，解锁 200 款包罗万象的梦幻皮肤！</span>
+              <span className="text-sm font-bold">选择一个奖池，抽取鸭鸭皮肤、人物造型或腰饰。</span>
             </div>
           )}
         </div>

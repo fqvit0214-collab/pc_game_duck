@@ -1,3 +1,5 @@
+import { WAIST_BY_ID } from '../../../game-server/src/waist';
+import { drawWaist } from './waistArt';
 import { FURNITURE_V2_MAP, HOME_HEIGHT, HOME_WIDTH } from '../constants/catalogV2';
 import type { HomePlacement, HomeState, SkinPoolType, V2AvatarSkin, V2DuckSkin, V2FurnitureItem } from '../types/game';
 
@@ -12,6 +14,7 @@ export interface DuckDrawOptions {
 }
 
 export interface HumanDrawOptions {
+  waistId?:string|null;
   scale?: number;
   walkPhase?: number;
   expr?: string;
@@ -820,6 +823,8 @@ export function drawHumanAvatar(
   }
 
   drawHat(ctx, skin.hat, 0, -32, 15, skin.top);
+  const waist = opts.waistId && WAIST_BY_ID.get(opts.waistId);
+  if(waist)drawWaist(ctx,waist,11,7,13,-0.22+0.14*Math.sin(walkPhase));
   ctx.restore();
 
   if (expr === 'sleepy' || act === 'sleep') {
@@ -1278,6 +1283,7 @@ export function drawSelectionBox(
 }
 
 export interface HomeSceneRenderParams {
+  focus?: {x:number;y:number};
   ctx: CanvasRenderingContext2D;
   viewW: number;
   viewH: number;
@@ -1294,6 +1300,7 @@ export interface HomeSceneRenderParams {
     bubble: string;
     name: string;
     skin: V2AvatarSkin;
+    waistId?:string|null;
   };
   duck: {
     x: number;
@@ -1332,6 +1339,12 @@ export function drawHomeSceneCanvas(params: HomeSceneRenderParams): HomeTransfor
   const { ctx, viewW, viewH, t, home, decorateMode, selectedFurnUid, player, duck, particles } =
     params;
   const tf = computeHomeTransform(viewW, viewH, decorateMode);
+  if(params.focus){
+    const factor=Math.min(viewH/168,viewW/216,4.2);
+    tf.scale=factor;
+    tf.offX=viewW*.5-params.focus.x*factor;
+    tf.offY=viewH*.51-params.focus.y*factor;
+  }
   const flags: HomeVisualFlags = {
     fireOn: home.fireOn,
     lampOn: home.lampOn,
@@ -1519,6 +1532,7 @@ export function drawHomeSceneCanvas(params: HomeSceneRenderParams): HomeTransfor
     fn: () =>
       drawHumanAvatar(ctx, player.x, player.y, player.skin, {
         scale: 1.15,
+        waistId: player.waistId,
         walkPhase: player.walkPhase,
         expr: player.expr,
         act: player.act,

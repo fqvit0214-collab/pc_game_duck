@@ -1,0 +1,2027 @@
+{
+  "initialSpawn": {
+    "x": 1200,
+    "y": 915
+  },
+  "townWaterMetres": [
+    {
+      "cx": -36.5,
+      "cz": 16.15,
+      "rx": 11.8,
+      "rz": 7.3
+    },
+    {
+      "cx": 14.5,
+      "cz": 3,
+      "rx": 6.6,
+      "rz": 4.8
+    }
+  ],
+  "farmDeck": {
+    "x": 1120,
+    "y": 770,
+    "w": 160,
+    "h": 100
+  },
+  "farmCanal": {
+    "cx": 1200,
+    "cy": 850,
+    "rx": 40,
+    "ry": 330
+  },
+  "maps": [
+    {
+      "id": "town",
+      "name": "鸭鸭小镇·阳光主镇",
+      "unlockLevel": 1,
+      "spawn": {
+        "x": 1200,
+        "y": 960
+      },
+      "portals": [
+        {
+          "x": 974,
+          "y": 744,
+          "to": "map2",
+          "label": "樱花春坡"
+        },
+        {
+          "x": 1426,
+          "y": 710,
+          "to": "map3",
+          "label": "向日葵农场"
+        },
+        {
+          "x": 1060,
+          "y": 1150,
+          "to": "map4",
+          "label": "星光海岸"
+        },
+        {
+          "x": 1340,
+          "y": 1150,
+          "to": "map5",
+          "label": "蜂蜜蛋糕镇"
+        }
+      ],
+      "teleports": [
+        {
+          "id": "plaza",
+          "label": "广场",
+          "emoji": "⛲",
+          "zoneName": "中心喷泉广场",
+          "x": 1200,
+          "y": 980
+        },
+        {
+          "id": "street",
+          "label": "商业街",
+          "emoji": "🛍️",
+          "zoneName": "童趣商业街",
+          "x": 1200,
+          "y": 540
+        },
+        {
+          "id": "pond",
+          "label": "鸭池",
+          "emoji": "🪷",
+          "zoneName": "荷花鸭鸭池塘",
+          "x": 785,
+          "y": 1125
+        },
+        {
+          "id": "arcade",
+          "label": "游乐场",
+          "emoji": "🎮",
+          "zoneName": "欢乐游乐场",
+          "x": 1620,
+          "y": 1125
+        },
+        {
+          "id": "pool",
+          "label": "戏水池",
+          "emoji": "🛟",
+          "zoneName": "鸭鸭戏水池",
+          "x": 1490,
+          "y": 872
+        }
+      ],
+      "obstacles": [
+        {
+          "kind": "circle",
+          "cx": 1200,
+          "cy": 812,
+          "r": 86
+        },
+        {
+          "kind": "ellipse",
+          "cx": 470,
+          "cy": 1135,
+          "rx": 205,
+          "ry": 114
+        },
+        {
+          "kind": "ellipse",
+          "cx": 1490,
+          "cy": 872,
+          "rx": 64,
+          "ry": 44
+        },
+        {
+          "kind": "rect",
+          "x": 615,
+          "y": 210,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "rect",
+          "x": 1095,
+          "y": 210,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "rect",
+          "x": 1575,
+          "y": 210,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "rect",
+          "x": 1735,
+          "y": 940,
+          "w": 210,
+          "h": 145
+        }
+      ],
+      "water": [],
+      "buildings": [
+        {
+          "id": "bakery",
+          "textureKey": "building_bakery",
+          "name": "烘焙屋",
+          "subtitle": "点击买零食喂鸭鸭",
+          "x": 720,
+          "y": 350,
+          "modal": "shop",
+          "shopTab": "bakery"
+        },
+        {
+          "id": "toyshop",
+          "textureKey": "building_toyshop",
+          "name": "玩具屋",
+          "subtitle": "点击买玩具互动",
+          "x": 1200,
+          "y": 350,
+          "modal": "shop",
+          "shopTab": "toyshop"
+        },
+        {
+          "id": "duckshop",
+          "textureKey": "building_duckshop",
+          "name": "鸭鸭工坊",
+          "subtitle": "点击切换10款柯尔鸭",
+          "x": 1680,
+          "y": 350,
+          "modal": "duck"
+        },
+        {
+          "id": "arcade",
+          "textureKey": "building_arcade",
+          "name": "欢乐游乐场",
+          "subtitle": "点击玩小游戏赚金币",
+          "x": 1840,
+          "y": 1080,
+          "modal": "minigame"
+        }
+      ],
+      "props": [],
+      "npcs": [
+        {
+          "id": "npc_shopkeeper",
+          "name": "贝雷帽店长",
+          "x": 1230,
+          "y": 470
+        },
+        {
+          "id": "npc_granny",
+          "name": "草莓奶奶",
+          "x": 1140,
+          "y": 900
+        },
+        {
+          "id": "npc_sailor",
+          "name": "小水手",
+          "x": 575,
+          "y": 1000
+        },
+        {
+          "id": "npc_postman",
+          "name": "Sunny 邮差",
+          "x": 1260,
+          "y": 960
+        }
+      ],
+      "stations": []
+    },
+    {
+      "id": "map2",
+      "name": "樱花春坡·赏花公园",
+      "unlockLevel": 2,
+      "spawn": {
+        "x": 1200,
+        "y": 1350
+      },
+      "portals": [
+        {
+          "x": 720,
+          "y": 1370,
+          "to": "town",
+          "label": "回主镇"
+        },
+        {
+          "x": 2200,
+          "y": 800,
+          "to": "map3",
+          "label": "向日葵农场"
+        }
+      ],
+      "teleports": [
+        {
+          "id": "picnic",
+          "label": "野餐",
+          "zoneName": "树下野餐地",
+          "emoji": "🧺",
+          "x": 926,
+          "y": 1196
+        },
+        {
+          "id": "tea",
+          "label": "茶亭",
+          "zoneName": "花见茶亭",
+          "emoji": "🍵",
+          "x": 1200,
+          "y": 596
+        },
+        {
+          "id": "swing",
+          "label": "秋千",
+          "zoneName": "风筝坪",
+          "emoji": "🪁",
+          "x": 1680,
+          "y": 1195
+        },
+        {
+          "id": "wish",
+          "label": "许愿树",
+          "zoneName": "许愿树",
+          "emoji": "🌸",
+          "x": 400,
+          "y": 562
+        }
+      ],
+      "obstacles": [
+        {
+          "kind": "rect",
+          "x": 1095,
+          "y": 360,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "rect",
+          "x": 595,
+          "y": 1110,
+          "w": 210,
+          "h": 145
+        }
+      ],
+      "water": [],
+      "buildings": [
+        {
+          "id": "m2_tea",
+          "name": "花见茶亭",
+          "subtitle": "赏樱歇脚喝花茶",
+          "x": 1200,
+          "y": 430,
+          "body": "#F8C3D2",
+          "roof": "#E77EA0",
+          "shopTab": "bakery"
+        },
+        {
+          "id": "m2_swinghouse",
+          "name": "花瓣秋千屋",
+          "subtitle": "秋千与花瓣雨",
+          "x": 700,
+          "y": 1180,
+          "body": "#FFF7E4",
+          "roof": "#F4C143",
+          "shopTab": "toyshop"
+        }
+      ],
+      "props": [
+        {
+          "id": "m2_tree0",
+          "kind": "tree",
+          "x": 1082,
+          "y": 1260,
+          "scale": 1.14
+        },
+        {
+          "id": "m2_tree1",
+          "kind": "tree",
+          "x": 1350,
+          "y": 1160,
+          "scale": 1.34
+        },
+        {
+          "id": "m2_tree2",
+          "kind": "tree",
+          "x": 828,
+          "y": 974,
+          "scale": 1.23
+        },
+        {
+          "id": "m2_tree3",
+          "kind": "tree",
+          "x": 932,
+          "y": 930,
+          "scale": 1.34
+        },
+        {
+          "id": "m2_tree4",
+          "kind": "tree",
+          "x": 1060,
+          "y": 985,
+          "scale": 1.06
+        },
+        {
+          "id": "m2_tree5",
+          "kind": "tree",
+          "x": 1000,
+          "y": 345,
+          "scale": 1.3
+        },
+        {
+          "id": "m2_tree6",
+          "kind": "tree",
+          "x": 1180,
+          "y": 295,
+          "scale": 1.32
+        },
+        {
+          "id": "m2_tree7",
+          "kind": "tree",
+          "x": 1390,
+          "y": 350,
+          "scale": 1.22
+        },
+        {
+          "id": "m2_mat1",
+          "kind": "mat",
+          "x": 860,
+          "y": 1040
+        },
+        {
+          "id": "m2_mat2",
+          "kind": "mat",
+          "x": 980,
+          "y": 1040
+        },
+        {
+          "id": "m2_mat3",
+          "kind": "mat",
+          "x": 860,
+          "y": 1160
+        },
+        {
+          "id": "m2_mat4",
+          "kind": "mat",
+          "x": 980,
+          "y": 1160
+        },
+        {
+          "id": "m2_swing1",
+          "kind": "swing",
+          "x": 1650,
+          "y": 1120
+        },
+        {
+          "id": "m2_swing2",
+          "kind": "swing",
+          "x": 1750,
+          "y": 1120
+        },
+        {
+          "id": "m2_petal",
+          "kind": "flower",
+          "x": 1200,
+          "y": 760,
+          "scale": 1.6,
+          "label": "花瓣堆"
+        },
+        {
+          "id": "m2_wish",
+          "kind": "tree",
+          "x": 400,
+          "y": 500,
+          "scale": 1.4,
+          "label": "许愿树"
+        },
+        {
+          "id": "m2_bench1",
+          "kind": "bench",
+          "x": 1000,
+          "y": 900
+        },
+        {
+          "id": "m2_bench2",
+          "kind": "bench",
+          "x": 1400,
+          "y": 900
+        },
+        {
+          "id": "m2_lamp1",
+          "kind": "lamp",
+          "x": 900,
+          "y": 1250
+        },
+        {
+          "id": "m2_lamp2",
+          "kind": "lamp",
+          "x": 1500,
+          "y": 1250
+        }
+      ],
+      "npcs": [
+        {
+          "id": "npc_m2_granny",
+          "name": "花见奶奶",
+          "x": 1150,
+          "y": 860
+        },
+        {
+          "id": "npc_m2_kite",
+          "name": "风筝少年",
+          "x": 1720,
+          "y": 1060
+        }
+      ],
+      "stations": []
+    },
+    {
+      "id": "map3",
+      "name": "向日葵农场·丰收农田",
+      "unlockLevel": 3,
+      "spawn": {
+        "x": 1200,
+        "y": 1350
+      },
+      "portals": [
+        {
+          "x": 720,
+          "y": 1370,
+          "to": "town",
+          "label": "回主镇"
+        },
+        {
+          "x": 2200,
+          "y": 800,
+          "to": "map2",
+          "label": "樱花春坡"
+        },
+        {
+          "x": 1910,
+          "y": 1310,
+          "to": "map4",
+          "label": "星光海岸"
+        }
+      ],
+      "teleports": [
+        {
+          "id": "bridge",
+          "label": "木桥",
+          "zoneName": "葵花木桥",
+          "emoji": "🌉",
+          "x": 1040,
+          "y": 820
+        },
+        {
+          "id": "fields",
+          "label": "田地",
+          "zoneName": "东岸田垄",
+          "emoji": "🌱",
+          "x": 1370,
+          "y": 1066
+        },
+        {
+          "id": "barn",
+          "label": "谷仓",
+          "zoneName": "红色谷仓",
+          "emoji": "🌾",
+          "x": 440,
+          "y": 565
+        },
+        {
+          "id": "mill",
+          "label": "风车",
+          "zoneName": "风车磨坊",
+          "emoji": "🌻",
+          "x": 1740,
+          "y": 598
+        }
+      ],
+      "obstacles": [
+        {
+          "kind": "rect",
+          "x": 295,
+          "y": 330,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "rect",
+          "x": 1895,
+          "y": 400,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "ellipse",
+          "cx": 1200,
+          "cy": 850,
+          "rx": 40,
+          "ry": 330,
+          "deck": {
+            "x": 1120,
+            "y": 770,
+            "w": 160,
+            "h": 100
+          }
+        }
+      ],
+      "water": [
+        {
+          "cx": 1200,
+          "cy": 850,
+          "rx": 40,
+          "ry": 330
+        }
+      ],
+      "buildings": [
+        {
+          "id": "m3_barn",
+          "name": "红色谷仓",
+          "subtitle": "存放收获与干草",
+          "x": 400,
+          "y": 400,
+          "body": "#D94B43",
+          "roof": "#8a3a2e",
+          "shopTab": "bakery"
+        },
+        {
+          "id": "m3_mill",
+          "name": "磨坊屋",
+          "subtitle": "磨坊小铺",
+          "x": 2000,
+          "y": 470,
+          "body": "#FFF7E4",
+          "roof": "#F2B89B",
+          "shopTab": "toyshop"
+        }
+      ],
+      "props": [
+        {
+          "id": "m3_plot1",
+          "kind": "plot",
+          "x": 600,
+          "y": 700
+        },
+        {
+          "id": "m3_plot2",
+          "kind": "plot",
+          "x": 1030,
+          "y": 700
+        },
+        {
+          "id": "m3_plot3",
+          "kind": "plot",
+          "x": 1800,
+          "y": 700
+        },
+        {
+          "id": "m3_plot4",
+          "kind": "plot",
+          "x": 600,
+          "y": 1000
+        },
+        {
+          "id": "m3_plot5",
+          "kind": "plot",
+          "x": 1370,
+          "y": 1000
+        },
+        {
+          "id": "m3_plot6",
+          "kind": "plot",
+          "x": 1800,
+          "y": 1000
+        },
+        {
+          "id": "m3_windmill",
+          "kind": "windmill",
+          "x": 1740,
+          "y": 480
+        },
+        {
+          "id": "m3_scare",
+          "kind": "scarecrow",
+          "x": 1600,
+          "y": 800
+        },
+        {
+          "id": "m3_maze",
+          "kind": "flower",
+          "x": 1700,
+          "y": 1200,
+          "scale": 2,
+          "label": "葵花田"
+        },
+        {
+          "id": "m3_tree1",
+          "kind": "tree",
+          "x": 300,
+          "y": 1200
+        },
+        {
+          "id": "m3_tree2",
+          "kind": "tree",
+          "x": 2100,
+          "y": 1200
+        },
+        {
+          "id": "m3_bench1",
+          "kind": "bench",
+          "x": 900,
+          "y": 1250
+        },
+        {
+          "id": "m3_lamp1",
+          "kind": "lamp",
+          "x": 1500,
+          "y": 1250
+        },
+        {
+          "id": "m3_sign",
+          "kind": "sign",
+          "x": 1010,
+          "y": 1340,
+          "label": "向日葵农场"
+        }
+      ],
+      "npcs": [
+        {
+          "id": "npc_m3_farmer",
+          "name": "农夫伯伯",
+          "x": 900,
+          "y": 650
+        },
+        {
+          "id": "npc_m3_scare",
+          "name": "稻草人先生",
+          "x": 1500,
+          "y": 900
+        }
+      ],
+      "stations": []
+    },
+    {
+      "id": "map4",
+      "name": "星光海岸·海边沙滩",
+      "unlockLevel": 4,
+      "spawn": {
+        "x": 1200,
+        "y": 1350
+      },
+      "portals": [
+        {
+          "x": 720,
+          "y": 1370,
+          "to": "town",
+          "label": "回主镇"
+        },
+        {
+          "x": 2200,
+          "y": 800,
+          "to": "map5",
+          "label": "蜂蜜蛋糕镇"
+        }
+      ],
+      "teleports": [
+        {
+          "id": "basket",
+          "title": "拾贝篮",
+          "x": 1120,
+          "y": 1170,
+          "label": "拾贝篮",
+          "zoneName": "拾贝篮",
+          "emoji": "·"
+        },
+        {
+          "id": "shell0",
+          "title": "桃心贝",
+          "x": 580,
+          "y": 835,
+          "label": "桃心贝",
+          "zoneName": "桃心贝",
+          "emoji": "·"
+        },
+        {
+          "id": "surf",
+          "title": "追浪浅滩",
+          "x": 1180,
+          "y": 555,
+          "label": "追浪浅滩",
+          "zoneName": "追浪浅滩",
+          "emoji": "·"
+        },
+        {
+          "id": "craft",
+          "title": "贝壳工坊",
+          "x": 1790,
+          "y": 1000,
+          "label": "贝壳工坊",
+          "zoneName": "贝壳工坊",
+          "emoji": "·"
+        }
+      ],
+      "obstacles": [
+        {
+          "kind": "rect",
+          "x": 0,
+          "y": 0,
+          "w": 2400,
+          "h": 500
+        },
+        {
+          "kind": "rect",
+          "x": 405,
+          "y": 550,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "rect",
+          "x": 1685,
+          "y": 830,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "circle",
+          "cx": 1190,
+          "cy": 795,
+          "r": 72
+        },
+        {
+          "kind": "circle",
+          "cx": 340,
+          "cy": 835,
+          "r": 90
+        }
+      ],
+      "water": [
+        {
+          "cx": 1200,
+          "cy": 355,
+          "rx": 1040,
+          "ry": 145
+        }
+      ],
+      "buildings": [],
+      "props": [],
+      "npcs": [
+        {
+          "id": "guide_4_0",
+          "name": "蓝蓝",
+          "x": 1045,
+          "y": 1172
+        },
+        {
+          "id": "guide_4_1",
+          "name": "螺螺",
+          "x": 1685,
+          "y": 1020
+        }
+      ],
+      "stations": [
+        {
+          "id": "basket",
+          "title": "拾贝篮",
+          "x": 1120,
+          "y": 1170
+        },
+        {
+          "id": "shell0",
+          "title": "桃心贝",
+          "x": 580,
+          "y": 835
+        },
+        {
+          "id": "surf",
+          "title": "追浪浅滩",
+          "x": 1180,
+          "y": 555
+        },
+        {
+          "id": "craft",
+          "title": "贝壳工坊",
+          "x": 1790,
+          "y": 1000
+        },
+        {
+          "id": "tower",
+          "title": "救生塔",
+          "x": 510,
+          "y": 720
+        },
+        {
+          "id": "castle",
+          "title": "沙堡",
+          "x": 1190,
+          "y": 890
+        },
+        {
+          "id": "shelter",
+          "title": "避雨伞棚",
+          "x": 1490,
+          "y": 1120
+        },
+        {
+          "id": "shell1",
+          "title": "珊瑚贝",
+          "x": 860,
+          "y": 630
+        },
+        {
+          "id": "shell2",
+          "title": "白贝",
+          "x": 1100,
+          "y": 695
+        },
+        {
+          "id": "shell3",
+          "title": "条纹贝",
+          "x": 1480,
+          "y": 650
+        },
+        {
+          "id": "shell4",
+          "title": "紫贝",
+          "x": 1700,
+          "y": 715
+        },
+        {
+          "id": "shell5",
+          "title": "泡泡贝",
+          "x": 780,
+          "y": 970
+        },
+        {
+          "id": "shell6",
+          "title": "落霞贝",
+          "x": 1510,
+          "y": 855
+        },
+        {
+          "id": "shell7",
+          "title": "星沙贝",
+          "x": 1980,
+          "y": 720
+        }
+      ]
+    },
+    {
+      "id": "map5",
+      "name": "蜂蜜蛋糕镇·甜点街",
+      "unlockLevel": 5,
+      "spawn": {
+        "x": 1200,
+        "y": 1350
+      },
+      "portals": [
+        {
+          "x": 720,
+          "y": 1370,
+          "to": "town",
+          "label": "回主镇"
+        },
+        {
+          "x": 2200,
+          "y": 800,
+          "to": "map6",
+          "label": "雪松温泉谷"
+        }
+      ],
+      "teleports": [
+        {
+          "id": "order",
+          "title": "订单板",
+          "x": 1180,
+          "y": 1020,
+          "label": "订单板",
+          "zoneName": "订单板",
+          "emoji": "·"
+        },
+        {
+          "id": "honey",
+          "title": "蜂蜜铺",
+          "x": 1580,
+          "y": 640,
+          "label": "蜂蜜铺",
+          "zoneName": "蜂蜜铺",
+          "emoji": "·"
+        },
+        {
+          "id": "oven",
+          "title": "街边烤箱",
+          "x": 820,
+          "y": 640,
+          "label": "街边烤箱",
+          "zoneName": "街边烤箱",
+          "emoji": "·"
+        },
+        {
+          "id": "deliver",
+          "title": "喷泉交付",
+          "x": 1380,
+          "y": 880,
+          "label": "喷泉交付",
+          "zoneName": "喷泉交付",
+          "emoji": "·"
+        }
+      ],
+      "obstacles": [
+        {
+          "kind": "rect",
+          "x": 715,
+          "y": 420,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "rect",
+          "x": 1475,
+          "y": 420,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "circle",
+          "cx": 1200,
+          "cy": 800,
+          "r": 95
+        }
+      ],
+      "water": [],
+      "buildings": [],
+      "props": [],
+      "npcs": [
+        {
+          "id": "guide_5_0",
+          "name": "绵绵",
+          "x": 1090,
+          "y": 1035
+        },
+        {
+          "id": "guide_5_1",
+          "name": "小蜜",
+          "x": 1670,
+          "y": 646
+        }
+      ],
+      "stations": [
+        {
+          "id": "order",
+          "title": "订单板",
+          "x": 1180,
+          "y": 1020
+        },
+        {
+          "id": "honey",
+          "title": "蜂蜜铺",
+          "x": 1580,
+          "y": 640
+        },
+        {
+          "id": "oven",
+          "title": "街边烤箱",
+          "x": 820,
+          "y": 640
+        },
+        {
+          "id": "deliver",
+          "title": "喷泉交付",
+          "x": 1380,
+          "y": 880
+        },
+        {
+          "id": "bounce0",
+          "title": "西蹦床",
+          "x": 650,
+          "y": 1100
+        },
+        {
+          "id": "bounce1",
+          "title": "东蹦床",
+          "x": 1750,
+          "y": 1100
+        },
+        {
+          "id": "bakery",
+          "title": "蛋糕坊门口",
+          "x": 820,
+          "y": 590
+        },
+        {
+          "id": "shop",
+          "title": "蜂蜜铺门口",
+          "x": 1580,
+          "y": 590
+        },
+        {
+          "id": "pack",
+          "title": "打包台",
+          "x": 970,
+          "y": 825
+        }
+      ]
+    },
+    {
+      "id": "map6",
+      "name": "雪松温泉谷·雪山温泉",
+      "unlockLevel": 6,
+      "spawn": {
+        "x": 1200,
+        "y": 1350
+      },
+      "portals": [
+        {
+          "x": 720,
+          "y": 1370,
+          "to": "town",
+          "label": "回主镇"
+        },
+        {
+          "x": 2200,
+          "y": 800,
+          "to": "map7",
+          "label": "萤火苇泽"
+        }
+      ],
+      "teleports": [
+        {
+          "id": "snow",
+          "title": "雪人坪",
+          "x": 1030,
+          "y": 1230,
+          "label": "雪人坪",
+          "zoneName": "雪人坪",
+          "emoji": "·"
+        },
+        {
+          "id": "bath0",
+          "title": "西池木阶",
+          "x": 780,
+          "y": 1100,
+          "label": "西池木阶",
+          "zoneName": "西池木阶",
+          "emoji": "·"
+        },
+        {
+          "id": "bath1",
+          "title": "后池泡汤",
+          "x": 1200,
+          "y": 815,
+          "label": "后池泡汤",
+          "zoneName": "后池泡汤",
+          "emoji": "·"
+        },
+        {
+          "id": "inn",
+          "title": "温泉汤屋",
+          "x": 1200,
+          "y": 430,
+          "label": "温泉汤屋",
+          "zoneName": "温泉汤屋",
+          "emoji": "·"
+        }
+      ],
+      "obstacles": [
+        {
+          "kind": "ellipse",
+          "cx": 780,
+          "cy": 945,
+          "rx": 180,
+          "ry": 110
+        },
+        {
+          "kind": "ellipse",
+          "cx": 1620,
+          "cy": 945,
+          "rx": 180,
+          "ry": 110
+        },
+        {
+          "kind": "ellipse",
+          "cx": 1200,
+          "cy": 660,
+          "rx": 180,
+          "ry": 110
+        },
+        {
+          "kind": "rect",
+          "x": 1095,
+          "y": 260,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "rect",
+          "x": 295,
+          "y": 790,
+          "w": 210,
+          "h": 145
+        }
+      ],
+      "water": [
+        {
+          "cx": 780,
+          "cy": 945,
+          "rx": 180,
+          "ry": 110
+        },
+        {
+          "cx": 1620,
+          "cy": 945,
+          "rx": 180,
+          "ry": 110
+        },
+        {
+          "cx": 1200,
+          "cy": 660,
+          "rx": 180,
+          "ry": 110
+        }
+      ],
+      "buildings": [],
+      "props": [],
+      "npcs": [
+        {
+          "id": "guide_6_0",
+          "name": "小柚",
+          "x": 1430,
+          "y": 1160
+        },
+        {
+          "id": "guide_6_1",
+          "name": "白团",
+          "x": 720,
+          "y": 1200
+        }
+      ],
+      "stations": [
+        {
+          "id": "snow",
+          "title": "雪人坪",
+          "x": 1030,
+          "y": 1230
+        },
+        {
+          "id": "bath0",
+          "title": "西池木阶",
+          "x": 780,
+          "y": 1100
+        },
+        {
+          "id": "bath1",
+          "title": "后池泡汤",
+          "x": 1200,
+          "y": 815
+        },
+        {
+          "id": "inn",
+          "title": "温泉汤屋",
+          "x": 1200,
+          "y": 430
+        },
+        {
+          "id": "bath2",
+          "title": "东池木阶",
+          "x": 1620,
+          "y": 1100
+        },
+        {
+          "id": "cabin",
+          "title": "雪松小屋",
+          "x": 400,
+          "y": 960
+        },
+        {
+          "id": "manager",
+          "title": "管理人",
+          "x": 1390,
+          "y": 1190
+        },
+        {
+          "id": "sculpt",
+          "title": "雪雕师",
+          "x": 760,
+          "y": 1230
+        },
+        {
+          "id": "fire",
+          "title": "暖炉",
+          "x": 525,
+          "y": 980
+        }
+      ]
+    },
+    {
+      "id": "map7",
+      "name": "萤火苇泽·夜湿地",
+      "unlockLevel": 7,
+      "spawn": {
+        "x": 1200,
+        "y": 1460
+      },
+      "portals": [
+        {
+          "x": 590,
+          "y": 1430,
+          "to": "town",
+          "label": "回主镇"
+        },
+        {
+          "x": 2200,
+          "y": 800,
+          "to": "map8",
+          "label": "枫糖森林"
+        }
+      ],
+      "teleports": [
+        {
+          "id": "lamp0",
+          "title": "桥头灯",
+          "x": 1200,
+          "y": 1340,
+          "label": "桥头灯",
+          "zoneName": "桥头灯",
+          "emoji": "·"
+        },
+        {
+          "id": "fish1",
+          "title": "中央钓台",
+          "x": 1200,
+          "y": 1070,
+          "label": "中央钓台",
+          "zoneName": "中央钓台",
+          "emoji": "·"
+        },
+        {
+          "id": "keeper",
+          "title": "辨鱼台",
+          "x": 1440,
+          "y": 670,
+          "label": "辨鱼台",
+          "zoneName": "辨鱼台",
+          "emoji": "·"
+        },
+        {
+          "id": "watch",
+          "title": "观萤塔",
+          "x": 1200,
+          "y": 490,
+          "label": "观萤塔",
+          "zoneName": "观萤塔",
+          "emoji": "·"
+        }
+      ],
+      "obstacles": [
+        {
+          "kind": "ellipse",
+          "cx": 1200,
+          "cy": 1100,
+          "rx": 940,
+          "ry": 300,
+          "deck": {
+            "x": 1130,
+            "y": 755,
+            "w": 140,
+            "h": 680
+          }
+        },
+        {
+          "kind": "rect",
+          "x": 1095,
+          "y": 320,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "rect",
+          "x": 395,
+          "y": 585,
+          "w": 210,
+          "h": 145
+        }
+      ],
+      "water": [
+        {
+          "cx": 1200,
+          "cy": 1100,
+          "rx": 940,
+          "ry": 300
+        }
+      ],
+      "buildings": [],
+      "props": [],
+      "npcs": [
+        {
+          "id": "guide_7_0",
+          "name": "萤婆婆",
+          "x": 1505,
+          "y": 645
+        },
+        {
+          "id": "guide_7_1",
+          "name": "老芦",
+          "x": 1242,
+          "y": 896
+        }
+      ],
+      "stations": [
+        {
+          "id": "lamp0",
+          "title": "桥头灯",
+          "x": 1200,
+          "y": 1340
+        },
+        {
+          "id": "fish1",
+          "title": "中央钓台",
+          "x": 1200,
+          "y": 1070
+        },
+        {
+          "id": "keeper",
+          "title": "辨鱼台",
+          "x": 1440,
+          "y": 670
+        },
+        {
+          "id": "watch",
+          "title": "观萤塔",
+          "x": 1200,
+          "y": 490
+        },
+        {
+          "id": "fish0",
+          "title": "左钓台",
+          "x": 890,
+          "y": 755
+        },
+        {
+          "id": "fish2",
+          "title": "右钓台",
+          "x": 1510,
+          "y": 755
+        },
+        {
+          "id": "gear",
+          "title": "渔具屋",
+          "x": 500,
+          "y": 755
+        },
+        {
+          "id": "fisher",
+          "title": "渔夫",
+          "x": 1245,
+          "y": 930
+        },
+        {
+          "id": "flute",
+          "title": "苇笛",
+          "x": 1890,
+          "y": 695
+        },
+        {
+          "id": "lamp1",
+          "title": "灯二",
+          "x": 1200,
+          "y": 1220
+        },
+        {
+          "id": "lamp2",
+          "title": "灯三",
+          "x": 1200,
+          "y": 1100
+        },
+        {
+          "id": "lamp3",
+          "title": "灯四",
+          "x": 1200,
+          "y": 980
+        },
+        {
+          "id": "lamp4",
+          "title": "灯五",
+          "x": 1200,
+          "y": 860
+        },
+        {
+          "id": "lamp5",
+          "title": "灯六",
+          "x": 1200,
+          "y": 740
+        }
+      ]
+    },
+    {
+      "id": "map8",
+      "name": "枫糖森林·秋日林地",
+      "unlockLevel": 8,
+      "spawn": {
+        "x": 1200,
+        "y": 1350
+      },
+      "portals": [
+        {
+          "x": 720,
+          "y": 1370,
+          "to": "town",
+          "label": "回主镇"
+        },
+        {
+          "x": 2200,
+          "y": 800,
+          "to": "map9",
+          "label": "云顶嘉年华"
+        }
+      ],
+      "teleports": [
+        {
+          "id": "trail",
+          "title": "松鼠路标",
+          "x": 1390,
+          "y": 1190,
+          "label": "松鼠路标",
+          "zoneName": "松鼠路标",
+          "emoji": "·"
+        },
+        {
+          "id": "tap0",
+          "title": "东桶",
+          "x": 1440,
+          "y": 865,
+          "label": "东桶",
+          "zoneName": "东桶",
+          "emoji": "·"
+        },
+        {
+          "id": "boil",
+          "title": "糖坊熬制",
+          "x": 545,
+          "y": 1110,
+          "label": "糖坊熬制",
+          "zoneName": "糖坊熬制",
+          "emoji": "·"
+        },
+        {
+          "id": "tree",
+          "title": "枫树屋",
+          "x": 1200,
+          "y": 1010,
+          "label": "枫树屋",
+          "zoneName": "枫树屋",
+          "emoji": "·"
+        }
+      ],
+      "obstacles": [
+        {
+          "kind": "rect",
+          "x": 440,
+          "y": 940,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "circle",
+          "cx": 1200,
+          "cy": 790,
+          "r": 150
+        },
+        {
+          "kind": "circle",
+          "cx": 860,
+          "cy": 510,
+          "r": 68
+        },
+        {
+          "kind": "circle",
+          "cx": 1780,
+          "cy": 625,
+          "r": 82
+        }
+      ],
+      "water": [],
+      "buildings": [],
+      "props": [],
+      "npcs": [
+        {
+          "id": "guide_8_0",
+          "name": "栗子",
+          "x": 1470,
+          "y": 1185
+        },
+        {
+          "id": "guide_8_1",
+          "name": "糖果女巫",
+          "x": 680,
+          "y": 990
+        }
+      ],
+      "stations": [
+        {
+          "id": "trail",
+          "title": "松鼠路标",
+          "x": 1390,
+          "y": 1190
+        },
+        {
+          "id": "tap0",
+          "title": "东桶",
+          "x": 1440,
+          "y": 865
+        },
+        {
+          "id": "boil",
+          "title": "糖坊熬制",
+          "x": 545,
+          "y": 1110
+        },
+        {
+          "id": "tree",
+          "title": "枫树屋",
+          "x": 1200,
+          "y": 1010
+        },
+        {
+          "id": "mushroom",
+          "title": "蘑菇圈",
+          "x": 845,
+          "y": 1050
+        },
+        {
+          "id": "leaf",
+          "title": "落叶堆",
+          "x": 1760,
+          "y": 1100
+        },
+        {
+          "id": "tap1",
+          "title": "北桶",
+          "x": 1200,
+          "y": 545
+        },
+        {
+          "id": "tap2",
+          "title": "西桶",
+          "x": 945,
+          "y": 810
+        },
+        {
+          "id": "tap3",
+          "title": "南桶",
+          "x": 1020,
+          "y": 955
+        },
+        {
+          "id": "swing",
+          "title": "藤秋千",
+          "x": 1630,
+          "y": 710
+        },
+        {
+          "id": "witch",
+          "title": "糖果女巫",
+          "x": 665,
+          "y": 1010
+        }
+      ]
+    },
+    {
+      "id": "map9",
+      "name": "云顶嘉年华·天空乐园",
+      "unlockLevel": 9,
+      "spawn": {
+        "x": 1200,
+        "y": 1040
+      },
+      "portals": [
+        {
+          "x": 1000,
+          "y": 990,
+          "to": "town",
+          "label": "回主镇"
+        },
+        {
+          "x": 1400,
+          "y": 990,
+          "to": "map10",
+          "label": "彩虹极光湖"
+        }
+      ],
+      "teleports": [
+        {
+          "id": "host",
+          "title": "主持台",
+          "x": 1200,
+          "y": 800,
+          "label": "主持台",
+          "zoneName": "主持台",
+          "emoji": "·"
+        },
+        {
+          "id": "horse",
+          "title": "旋转木马",
+          "x": 500,
+          "y": 600,
+          "label": "旋转木马",
+          "zoneName": "旋转木马",
+          "emoji": "·"
+        },
+        {
+          "id": "wheel",
+          "title": "摩天轮",
+          "x": 1900,
+          "y": 600,
+          "label": "摩天轮",
+          "zoneName": "摩天轮",
+          "emoji": "·"
+        },
+        {
+          "id": "tickets",
+          "title": "奖券亭",
+          "x": 1900,
+          "y": 1200,
+          "label": "奖券亭",
+          "zoneName": "奖券亭",
+          "emoji": "·"
+        }
+      ],
+      "obstacles": [
+        {
+          "kind": "circle",
+          "cx": 500,
+          "cy": 450,
+          "r": 82
+        },
+        {
+          "kind": "circle",
+          "cx": 1900,
+          "cy": 450,
+          "r": 82
+        }
+      ],
+      "water": [],
+      "ground": {
+        "islands": [
+          [
+            1200,
+            800,
+            350
+          ],
+          [
+            500,
+            500,
+            210
+          ],
+          [
+            1900,
+            500,
+            210
+          ],
+          [
+            500,
+            1200,
+            210
+          ],
+          [
+            1900,
+            1200,
+            210
+          ]
+        ],
+        "bridges": [
+          [
+            1200,
+            800,
+            500,
+            500,
+            140
+          ],
+          [
+            1200,
+            800,
+            1900,
+            500,
+            140
+          ],
+          [
+            1200,
+            800,
+            500,
+            1200,
+            140
+          ],
+          [
+            1200,
+            800,
+            1900,
+            1200,
+            140
+          ]
+        ]
+      },
+      "buildings": [],
+      "props": [],
+      "npcs": [
+        {
+          "id": "guide_9_0",
+          "name": "朵朵",
+          "x": 1260,
+          "y": 760
+        },
+        {
+          "id": "guide_9_1",
+          "name": "阿彩",
+          "x": 406,
+          "y": 1120
+        }
+      ],
+      "stations": [
+        {
+          "id": "host",
+          "title": "主持台",
+          "x": 1200,
+          "y": 800
+        },
+        {
+          "id": "horse",
+          "title": "旋转木马",
+          "x": 500,
+          "y": 600
+        },
+        {
+          "id": "wheel",
+          "title": "摩天轮",
+          "x": 1900,
+          "y": 600
+        },
+        {
+          "id": "tickets",
+          "title": "奖券亭",
+          "x": 1900,
+          "y": 1200
+        },
+        {
+          "id": "balloon",
+          "title": "气球摊",
+          "x": 500,
+          "y": 1200
+        },
+        {
+          "id": "bounce2",
+          "title": "蹦云床",
+          "x": 1210,
+          "y": 590
+        },
+        {
+          "id": "overlook",
+          "title": "南岛观景",
+          "x": 560,
+          "y": 1140
+        },
+        {
+          "id": "artist",
+          "title": "气球匠",
+          "x": 425,
+          "y": 1150
+        }
+      ]
+    },
+    {
+      "id": "map10",
+      "name": "彩虹极光湖·极光秘境",
+      "unlockLevel": 10,
+      "spawn": {
+        "x": 1200,
+        "y": 1350
+      },
+      "portals": [
+        {
+          "x": 720,
+          "y": 1370,
+          "to": "town",
+          "label": "回主镇"
+        },
+        {
+          "x": 2200,
+          "y": 800,
+          "to": "map2",
+          "label": "樱花春坡"
+        }
+      ],
+      "teleports": [
+        {
+          "id": "stars",
+          "title": "星屑坪",
+          "x": 1200,
+          "y": 1210,
+          "label": "星屑坪",
+          "zoneName": "星屑坪",
+          "emoji": "·"
+        },
+        {
+          "id": "tone0",
+          "title": "西岸水晶",
+          "x": 565,
+          "y": 800,
+          "label": "西岸水晶",
+          "zoneName": "西岸水晶",
+          "emoji": "·"
+        },
+        {
+          "id": "dome",
+          "title": "观测站",
+          "x": 1200,
+          "y": 410,
+          "label": "观测站",
+          "zoneName": "观测站",
+          "emoji": "·"
+        },
+        {
+          "id": "lantern",
+          "title": "湖心放灯",
+          "x": 1200,
+          "y": 800,
+          "label": "湖心放灯",
+          "zoneName": "湖心放灯",
+          "emoji": "·"
+        }
+      ],
+      "obstacles": [
+        {
+          "kind": "ellipse",
+          "cx": 1200,
+          "cy": 800,
+          "rx": 500,
+          "ry": 300,
+          "deck": {
+            "x": 1140,
+            "y": 450,
+            "w": 120,
+            "h": 700
+          }
+        },
+        {
+          "kind": "rect",
+          "x": 1095,
+          "y": 240,
+          "w": 210,
+          "h": 145
+        },
+        {
+          "kind": "rect",
+          "x": 235,
+          "y": 730,
+          "w": 210,
+          "h": 145
+        }
+      ],
+      "water": [
+        {
+          "cx": 1200,
+          "cy": 800,
+          "rx": 500,
+          "ry": 300
+        }
+      ],
+      "buildings": [],
+      "props": [],
+      "npcs": [
+        {
+          "id": "guide_10_0",
+          "name": "北辰",
+          "x": 1410,
+          "y": 382
+        },
+        {
+          "id": "guide_10_1",
+          "name": "晶晶",
+          "x": 429,
+          "y": 941
+        }
+      ],
+      "stations": [
+        {
+          "id": "stars",
+          "title": "星屑坪",
+          "x": 1200,
+          "y": 1210
+        },
+        {
+          "id": "tone0",
+          "title": "西岸水晶",
+          "x": 565,
+          "y": 800
+        },
+        {
+          "id": "dome",
+          "title": "观测站",
+          "x": 1200,
+          "y": 410
+        },
+        {
+          "id": "lantern",
+          "title": "湖心放灯",
+          "x": 1200,
+          "y": 800
+        },
+        {
+          "id": "tone1",
+          "title": "西南晶",
+          "x": 790,
+          "y": 1110
+        },
+        {
+          "id": "tone2",
+          "title": "南岸西晶",
+          "x": 1000,
+          "y": 1170
+        },
+        {
+          "id": "tone3",
+          "title": "西北晶",
+          "x": 765,
+          "y": 480
+        },
+        {
+          "id": "tone4",
+          "title": "东北晶",
+          "x": 1635,
+          "y": 480
+        },
+        {
+          "id": "tone5",
+          "title": "东岸晶",
+          "x": 1835,
+          "y": 800
+        },
+        {
+          "id": "tone6",
+          "title": "东南晶",
+          "x": 1610,
+          "y": 1110
+        },
+        {
+          "id": "tone7",
+          "title": "南岸东晶",
+          "x": 1400,
+          "y": 1170
+        },
+        {
+          "id": "cave",
+          "title": "水晶洞",
+          "x": 340,
+          "y": 900
+        },
+        {
+          "id": "scholar",
+          "title": "极光学者",
+          "x": 1400,
+          "y": 400
+        },
+        {
+          "id": "guard",
+          "title": "水晶守护者",
+          "x": 450,
+          "y": 960
+        }
+      ]
+    }
+  ]
+}
